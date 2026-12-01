@@ -1,20 +1,18 @@
-import {
-  FlatList,
-  RefreshControl,
-  StyleSheet,
-  View,
-} from 'react-native';
-
-import { Text } from '@/components/text';
+import { Link, useRouter } from 'expo-router';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 
 import { errorMessage } from '@/api/client';
-import { useGymEvents, useMyGyms } from '@/api/queries';
-import type { EventOut } from '@/api/types';
+import { useGymAgenda, useGymEvents, useMyGyms } from '@/api/queries';
+import type { EventOut, GymAgendaItem } from '@/api/types';
+import { Icon } from '@/components/icon';
 import { TabScreen } from '@/components/screen';
-import { Badge, EmptyState, ErrorState, Loading } from '@/components/ui';
-import { formatWhen } from '@/lib/dates';
+import { StatusTag, TodayTag } from '@/components/tags';
+import { Text } from '@/components/text';
+import { Badge, Button, EmptyState, ErrorState, Loading, SectionTitle } from '@/components/ui';
+import { formatDayLabel, formatTime, formatWhen } from '@/lib/dates';
+import { WEEKDAYS } from '@/lib/event-form';
 import { TRAINING_TYPE_LABEL } from '@/lib/format';
-import { colors, radius, spacing, TAB_BAR_CLEARANCE } from '@/lib/theme';
+import { colors, font, fonts, radius, spacing, states, TAB_BAR_CLEARANCE } from '@/lib/theme';
 
 const STATUS: Record<EventOut['status'], { label: string; tone: 'neutral' | 'success' | 'accent' | 'warning' }> = {
   draft: { label: 'Rascunho', tone: 'warning' },
@@ -23,81 +21,157 @@ const STATUS: Record<EventOut['status'], { label: string; tone: 'neutral' | 'suc
   archived: { label: 'Arquivado', tone: 'neutral' },
 };
 
-const WEEKDAY: Record<string, string> = {
-  MO: 'seg',
-  TU: 'ter',
-  WE: 'qua',
-  TH: 'qui',
-  FR: 'sex',
-  SA: 'sáb',
-  SU: 'dom',
-};
-
 export default function Dashboard() {
+  const router = useRouter();
   const gyms = useMyGyms();
   const gym = gyms.data?.[0];
+  const agenda = useGymAgenda();
   const events = useGymEvents(gym?.id);
+  const pendingTotal = (agenda.data ?? []).reduce((n, o) => n + o.pending_count, 0);
+  const refreshing = agenda.isRefetching || events.isRefetching;
 
   return (
     <TabScreen title={gym?.name ?? 'Painel'}>
-      {gyms.isPending || (gym && events.isPending) ? (
+      {gyms.isPending || agenda.isPending ? (
         <Loading />
-      ) : events.isError ? (
-        <ErrorState message={errorMessage(events.error)} onRetry={() => events.refetch()} />
+      ) : agenda.isError ? (
+        <ErrorState message={errorMessage(agenda.error)} onRetry={() => agenda.refetch()} />
       ) : (
-        <FlatList
-          data={events.data ?? []}
-          keyExtractor={(e) => e.id}
-          contentContainerStyle={styles.list}
-          ItemSeparatorComponent={() => <View style={{ height: spacing.sm }} />}
+        <ScrollView
+          contentContainerStyle={styles.container}
           refreshControl={
-            <RefreshControl refreshing={events.isRefetching} onRefresh={() => void events.refetch()} tintColor={colors.primary} />
-          }
-          ListHeaderComponent={<Text style={styles.hint}>Criar e editar treinos pelo app chega na próxima fase.</Text>}
-          renderItem={({ item }) => <EventRow event={item} />}
-          ListEmptyComponent={<EmptyState title="Nenhum treino cadastrado" />}
-        />
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={() => void Promise.all([agenda.refetch(), events.refetch()])}
+              tintColor={colors.primary}
+            />
+          }>
+          <Button title="+ Criar treino" onPress={() => router.push('/event/new')} />
+          {pendingTotal ? (
+            <View style={styles.alert}>
+              <Icon name="group" color={colors.warning} />
+              <Text style={styles.alertText}>
+                {pendingTotal} {pendingTotal === 1 ? 'pedido aguardando' : 'pedidos aguardando'} sua aprovação
+              </Text>
+            </View>
+          ) : null}
+
+          <SectionTitle>Próximas datas</SectionTitle>
+          {agenda.data.length ? (
+            agenda.data.map((o) => <AgendaRow key={o.id} o={o} />)
+          ) : (
+            <EmptyState title="Nenhuma data marcada" message="Crie um treino e publique para ele aparecer aqui e no mapa." />
+          )}
+
+          <SectionTitle>Seus treinos</SectionTitle>
+          {events.data?.length ? (
+            events.data.map((e) => <EventRow key={e.id} event={e} />)
+          ) : events.isPending ? (
+            <Loading />
+          ) : (
+            <Text style={font.caption}>Nenhum treino criado ainda.</Text>
+          )}
+        </ScrollView>
       )}
     </TabScreen>
+  );
+}
+
+function AgendaRow({ o }: { o: GymAgendaItem }) {
+  const cancelled = o.status === 'cancelled';
+  const today = formatDayLabel(o.starts_at) === 'Hoje' && !cancelled;
+  return (
+    <Link href={{ pathname: '/manage/[id]', params: { id: o.id } }} asChild>
+      <Pressable
+        accessibilityRole="button"
+        style={({ pressed }) => [styles.row, today && { borderColor: colors.accent }, pressed && { backgroundColor: states.surfacePressed }]}>
+        <View style={styles.rowWhen}>
+          <Text style={[styles.rowDay, today && { color: colors.accent }]}>{formatDayLabel(o.starts_at)}</Text>
+          <Text style={styles.rowTime}>{formatTime(o.starts_at)}</Text>
+        </View>
+        <View style={{ flex: 1, gap: 4 }}>
+          <Text style={styles.title} numberOfLines={1}>
+            {o.title}
+          </Text>
+          <View style={styles.tags}>
+            {today ? <TodayTag /> : null}
+            {cancelled ? <StatusTag label="Cancelado" tone="accent" /> : null}
+            <Text style={styles.count}>
+              {o.confirmed_count}
+              {o.capacity ? `/${o.capacity}` : ''} confirmados
+            </Text>
+            {o.pending_count ? <Badge label={`${o.pending_count} pendente${o.pending_count > 1 ? 's' : ''}`} tone="warning" /> : null}
+          </View>
+        </View>
+        <Icon name="chevron" color={colors.borderStrong} />
+      </Pressable>
+    </Link>
   );
 }
 
 function EventRow({ event: e }: { event: EventOut }) {
   const status = STATUS[e.status];
   const next = e.upcoming_occurrences?.[0];
-  const recurrence = e.recurrence
-    ? `Toda ${e.recurrence.by_weekday.map((d) => WEEKDAY[d] ?? d).join(', ')} às ${e.start_time.slice(0, 5).replace(':', 'h')}`
-    : 'Treino único';
+  const days = e.recurrence
+    ? WEEKDAYS.filter((w) => e.recurrence!.by_weekday.includes(w.value)).map((w) => w.label.toLowerCase())
+    : [];
+  const when = e.recurrence ? `Toda ${days.join(', ')} às ${e.start_time.slice(0, 5).replace(':', 'h')}` : 'Treino único';
   return (
-    <View style={styles.row}>
-      <View style={styles.rowTop}>
-        <Text style={styles.title} numberOfLines={1}>
-          {e.title}
+    <Link href={{ pathname: '/event/[id]', params: { id: e.id } }} asChild>
+      <Pressable accessibilityRole="button" style={({ pressed }) => [styles.event, pressed && { backgroundColor: states.surfacePressed }]}>
+        <View style={styles.eventTop}>
+          <Text style={[styles.title, { flex: 1 }]} numberOfLines={1}>
+            {e.title}
+          </Text>
+          <Badge label={status.label} tone={status.tone} />
+        </View>
+        <Text style={font.caption}>
+          {TRAINING_TYPE_LABEL[e.training_type]} · {e.modalities.map((m) => m.name).join(', ')}
         </Text>
-        <Badge label={status.label} tone={status.tone} />
-      </View>
-      <Text style={styles.meta}>
-        {TRAINING_TYPE_LABEL[e.training_type]} · {e.modalities.map((m) => m.name).join(', ')}
-      </Text>
-      <Text style={styles.meta}>{recurrence}</Text>
-      {next ? <Text style={styles.next}>Próximo: {formatWhen(next.starts_at)}</Text> : null}
-    </View>
+        <Text style={font.caption}>{when}</Text>
+        {next ? <Text style={styles.next}>Próximo: {formatWhen(next.starts_at)}</Text> : null}
+        {e.status === 'draft' ? <Text style={styles.next}>Toque para revisar e publicar</Text> : null}
+      </Pressable>
+    </Link>
   );
 }
 
 const styles = StyleSheet.create({
-  list: { paddingHorizontal: spacing.lg, paddingBottom: TAB_BAR_CLEARANCE, flexGrow: 1 },
-  hint: { color: colors.borderStrong, fontSize: 12, marginBottom: spacing.md },
+  container: { paddingHorizontal: spacing.lg, paddingBottom: TAB_BAR_CLEARANCE, gap: spacing.md },
+  alert: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    padding: spacing.md,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.warning,
+  },
+  alertText: { fontFamily: fonts.bodySemi, color: colors.warning, flex: 1 },
   row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    padding: spacing.md,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  rowWhen: { width: 60, alignItems: 'center' },
+  rowDay: { ...font.label, fontSize: 11, color: colors.primary, textAlign: 'center' },
+  rowTime: { fontFamily: fonts.display, fontSize: 20, color: colors.textPrimary },
+  title: { fontFamily: fonts.display, fontSize: 16, color: colors.textPrimary },
+  tags: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
+  count: { ...font.numeric, fontSize: 13, color: colors.textSecondary },
+  event: {
     gap: 4,
     padding: spacing.lg,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
   },
-  rowTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  title: { flex: 1, color: colors.textPrimary, fontSize: 16, fontWeight: '700' },
-  meta: { color: colors.textSecondary, fontSize: 13 },
-  next: { color: colors.primary, fontSize: 13, fontWeight: '600' },
+  eventTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  next: { fontFamily: fonts.bodySemi, color: colors.primary, fontSize: 13 },
 });

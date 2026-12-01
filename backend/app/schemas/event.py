@@ -178,3 +178,9 @@ class FavoriteGymOut(BaseModel):
     gym: GymBrief
     favorited_at: datetime
     next_occurrence: OccurrenceOut | None = None
+
+
+class GymAgendaItem(OccurrenceOut):
+    """Data da agenda vista pela própria academia, com os pedidos aguardando decisão."""
+
+    pending_count: int = 0

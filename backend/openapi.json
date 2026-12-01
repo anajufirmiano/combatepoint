@@ -289,6 +289,61 @@
         ]
       }
     },
+    "/api/v1/me/gym-agenda": {
+      "get": {
+        "tags": [
+          "me"
+        ],
+        "summary": "My Gym Agenda",
+        "description": "Painel da academia: próximas datas com confirmados e pedidos pendentes.",
+        "operationId": "my_gym_agenda_api_v1_me_gym_agenda_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 60,
+              "minimum": 1,
+              "default": 14,
+              "title": "Days"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GymAgendaItem"
+                  },
+                  "title": "Response My Gym Agenda Api V1 Me Gym Agenda Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/catalog/modalities": {
       "get": {
         "tags": [
@@ -4716,6 +4771,152 @@
           "favorited_at"
         ],
         "title": "FavoriteGymOut"
+      },
+      "GymAgendaItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "event_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Event Id"
+          },
+          "starts_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Starts At"
+          },
+          "ends_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Ends At"
+          },
+          "status": {
+            "$ref": "#/components/schemas/OccurrenceStatus"
+          },
+          "is_exception": {
+            "type": "boolean",
+            "title": "Is Exception"
+          },
+          "cancel_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancel Reason"
+          },
+          "confirmed_count": {
+            "type": "integer",
+            "title": "Confirmed Count"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "training_type": {
+            "$ref": "#/components/schemas/TrainingType"
+          },
+          "level": {
+            "$ref": "#/components/schemas/SkillLevel"
+          },
+          "access_mode": {
+            "$ref": "#/components/schemas/AccessMode"
+          },
+          "price_type": {
+            "$ref": "#/components/schemas/PriceType"
+          },
+          "price_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Cents"
+          },
+          "capacity": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capacity"
+          },
+          "is_recurring": {
+            "type": "boolean",
+            "title": "Is Recurring"
+          },
+          "modalities": {
+            "items": {
+              "$ref": "#/components/schemas/ModalityBrief"
+            },
+            "type": "array",
+            "title": "Modalities"
+          },
+          "gym": {
+            "$ref": "#/components/schemas/GymBrief"
+          },
+          "location": {
+            "$ref": "#/components/schemas/LatLng"
+          },
+          "timezone": {
+            "type": "string",
+            "title": "Timezone"
+          },
+          "distance_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance M"
+          },
+          "pending_count": {
+            "type": "integer",
+            "title": "Pending Count",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "event_id",
+          "starts_at",
+          "ends_at",
+          "status",
+          "is_exception",
+          "cancel_reason",
+          "confirmed_count",
+          "title",
+          "training_type",
+          "level",
+          "access_mode",
+          "price_type",
+          "price_cents",
+          "capacity",
+          "is_recurring",
+          "modalities",
+          "gym",
+          "location",
+          "timezone"
+        ],
+        "title": "GymAgendaItem",
+        "description": "Data da agenda vista pela própria academia, com os pedidos aguardando decisão."
       },
       "GymBrief": {
         "properties": {
