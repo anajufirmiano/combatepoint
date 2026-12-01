@@ -30,6 +30,7 @@ class GymCreate(GymBase):
 
 
 class GymUpdate(BaseModel):
+    logo_id: uuid.UUID | None = None
     name: str | None = Field(default=None, min_length=2, max_length=120)
     description: str | None = None
     street: str | None = None

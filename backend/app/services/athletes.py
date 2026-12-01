@@ -5,11 +5,12 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import AthleteModality, AthleteProfile, User
-from app.models.enums import UserRole
+from app.models.enums import MediaPurpose, UserRole
 from app.schemas.athlete import AthleteModalityOut, AthleteProfileIn, AthleteProfileOut
 from app.schemas.catalog import ModalityBrief, RankOut
 from app.services import catalog
 from app.services.geo import to_latlng, to_wkt_point
+from app.services.storage import media_url
 
 
 async def get_profile(db: AsyncSession, user_id: uuid.UUID) -> AthleteProfile | None:
@@ -24,6 +25,11 @@ async def upsert_profile(db: AsyncSession, user: User, data: AthleteProfileIn) -
     for m in data.modalities:
         await catalog.validate_rank(db, m.modality_id, m.rank_id)
 
+    if data.avatar_id is not None:
+        from app.services.media import require_active_asset
+
+        await require_active_asset(db, data.avatar_id, user, MediaPurpose.AVATAR)
+
     profile = await get_profile(db, user.id)
     if profile is None:
         profile = AthleteProfile(user_id=user.id, full_name=data.full_name)
@@ -34,6 +40,7 @@ async def upsert_profile(db: AsyncSession, user: User, data: AthleteProfileIn) -
     profile.home_location = to_wkt_point(data.home_location) if data.home_location else None
     profile.approx_weight_kg = data.approx_weight_kg
     profile.bio = data.bio
+    profile.avatar_id = data.avatar_id
     profile.modalities = [
         AthleteModality(
             modality_id=m.modality_id, rank_id=m.rank_id, experience_months=m.experience_months
@@ -51,6 +58,7 @@ def profile_out(profile: AthleteProfile, viewer: User) -> AthleteProfileOut:
     return AthleteProfileOut(
         user_id=profile.user_id,
         full_name=profile.full_name,
+        avatar_url=media_url(profile.avatar),
         city=profile.city,
         neighborhood=profile.neighborhood,
         home_location=to_latlng(profile.home_location) if viewer.id == profile.user_id else None,

@@ -8,10 +8,12 @@ from sqlalchemy import exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Gym, User, gym_modalities
+from app.models.enums import MediaPurpose
 from app.schemas.catalog import ModalityBrief
 from app.schemas.gym import GymBrief, GymCreate, GymNearbyOut, GymOut, GymUpdate
 from app.services import catalog
 from app.services.geo import geog_point, to_latlng, to_wkt_point
+from app.services.storage import media_url
 
 
 def slugify(text: str) -> str:
@@ -60,6 +62,14 @@ async def create_gym(db: AsyncSession, owner: User, data: GymCreate) -> Gym:
 
 async def update_gym(db: AsyncSession, gym: Gym, data: GymUpdate) -> Gym:
     changes = data.model_dump(exclude_unset=True)
+    if "logo_id" in changes:
+        from app.services.media import require_active_asset
+
+        logo_id = changes.pop("logo_id")
+        if logo_id is not None:
+            owner = await db.get(User, gym.owner_user_id)
+            await require_active_asset(db, logo_id, owner, MediaPurpose.GYM_LOGO)
+        gym.logo_id = logo_id
     if "modality_ids" in changes:
         gym.modalities = await catalog.load_modalities(db, changes.pop("modality_ids"))
     if "location" in changes:
@@ -124,6 +134,7 @@ def gym_brief(gym: Gym) -> GymBrief:
         neighborhood=gym.neighborhood,
         city=gym.city,
         location=to_latlng(gym.location),
+        logo_url=media_url(gym.logo),
     )
 
 
@@ -149,6 +160,7 @@ def gym_out(gym: Gym) -> GymOut:
         instagram=gym.instagram,
         website=gym.website,
         house_rules=gym.house_rules,
+        logo_url=media_url(gym.logo),
         modalities=[ModalityBrief.model_validate(m) for m in gym.modalities],
     )
 

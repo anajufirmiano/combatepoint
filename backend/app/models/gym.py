@@ -56,6 +56,7 @@ class Gym(UUIDPkMixin, TimestampMixin, Base):
     is_verified: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
 
     owner: Mapped["User"] = relationship(back_populates="gyms")  # noqa: F821
+    logo: Mapped["MediaAsset | None"] = relationship(lazy="joined")  # noqa: F821
     modalities: Mapped[list["Modality"]] = relationship(  # noqa: F821
         secondary=gym_modalities, lazy="selectin", order_by="Modality.id"
     )

@@ -31,6 +31,7 @@ class AthleteProfile(TimestampMixin, Base):
     bio: Mapped[str | None] = mapped_column(Text)
 
     user: Mapped["User"] = relationship(back_populates="athlete_profile")  # noqa: F821
+    avatar: Mapped["MediaAsset | None"] = relationship(lazy="joined")  # noqa: F821
     modalities: Mapped[list["AthleteModality"]] = relationship(
         back_populates="athlete", cascade="all, delete-orphan", lazy="selectin"
     )

@@ -172,3 +172,9 @@ class OccurrenceReschedule(BaseModel):
     start_date: date
     start_time: time
     duration_minutes: int | None = Field(default=None, ge=15, le=720)
+
+
+class FavoriteGymOut(BaseModel):
+    gym: GymBrief
+    favorited_at: datetime
+    next_occurrence: OccurrenceOut | None = None

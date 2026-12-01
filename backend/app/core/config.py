@@ -25,12 +25,27 @@ class Settings(BaseSettings):
     checkin_radius_m: int = 300
     checkin_opens_minutes_before: int = 30
 
-    # Armazenamento de fotos (usado a partir da Fase 2)
-    storage_backend: str = "local"  # local | s3
+    # URL pública desta API (usada pelo storage local para montar links)
+    public_base_url: str = "http://localhost:8000"
+
+    # Armazenamento de fotos
+    storage_backend: str = "local"  # local | s3 (S3, Cloudflare R2 ou MinIO)
+    local_storage_dir: str = "var/uploads"
     s3_endpoint_url: str | None = None
+    s3_region: str = "auto"
     s3_bucket: str = "combatspot"
     s3_access_key: str | None = None
     s3_secret_key: str | None = None
+    s3_public_base_url: str | None = None  # CDN/domínio público do bucket; vazio = URL assinada
+    upload_url_ttl_seconds: int = 900
+    max_upload_bytes: int = 10 * 1024 * 1024
+    max_photos_per_athlete_per_occurrence: int = 10
+
+    # Notificações
+    expo_push_url: str = "https://exp.host/--/api/v2/push/send"
+    expo_access_token: str | None = None
+    reminder_hours_before: int = 2
+    max_notification_areas: int = 5
 
 
 @lru_cache

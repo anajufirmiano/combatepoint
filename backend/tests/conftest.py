@@ -154,3 +154,99 @@ async def create_event(client, owner, gym_id, **overrides):
     r = await client.post(f"/api/v1/gyms/{gym_id}/events", headers=auth(owner), json=payload)
     assert r.status_code == 201, r.text
     return r.json()
+
+
+# --- Fase 2 --------------------------------------------------------------------
+
+import uuid as _uuid  # noqa: E402
+
+from app.core.config import settings  # noqa: E402
+from app.services.notifications.push import PushResult, set_push_sender  # noqa: E402
+from app.services.storage import get_storage  # noqa: E402
+
+
+@pytest.fixture(scope="session", autouse=True)
+def local_storage(tmp_path_factory):
+    settings.storage_backend = "local"
+    settings.local_storage_dir = str(tmp_path_factory.mktemp("uploads"))
+    settings.public_base_url = "http://test"
+    get_storage.cache_clear()
+    yield
+
+
+class FakePush:
+    def __init__(self):
+        self.sent = []
+        self.dead_tokens: set[str] = set()
+
+    async def send(self, messages):
+        self.sent.extend(messages)
+        return [
+            PushResult(
+                token=m.token,
+                ok=m.token not in self.dead_tokens,
+                device_not_registered=m.token in self.dead_tokens,
+            )
+            for m in messages
+        ]
+
+
+@pytest.fixture
+def fake_push():
+    fake = FakePush()
+    set_push_sender(fake)
+    yield fake
+
+
+PROFILE = {
+    "full_name": "Atleta Teste",
+    "city": "Rio de Janeiro",
+    "approx_weight_kg": "77.0",
+    "modalities": [{"modality_id": 1, "rank_id": 3}],
+}
+
+
+async def athlete_with_profile(client, email="atleta@example.com", name="Atleta Teste"):
+    tokens = await register(client, email, "athlete")
+    r = await client.put(
+        "/api/v1/me/athlete-profile", headers=auth(tokens), json={**PROFILE, "full_name": name}
+    )
+    assert r.status_code == 200, r.text
+    return tokens
+
+
+async def start_now(db, occurrence_id, minutes_ago=5, duration=90):
+    """Desloca a data para estar acontecendo agora (janela de check-in aberta)."""
+    from datetime import UTC, datetime
+
+    from sqlalchemy import update
+
+    from app.models import EventOccurrence
+
+    start = datetime.now(UTC) - timedelta(minutes=minutes_ago)
+    await db.execute(
+        update(EventOccurrence)
+        .where(EventOccurrence.id == _uuid.UUID(str(occurrence_id)))
+        .values(starts_at=start, ends_at=start + timedelta(minutes=duration))
+    )
+    await db.commit()
+
+
+async def upload_image(client, tokens, purpose="gallery", data=b"\xff\xd8fakejpeg"):
+    r = await client.post(
+        "/api/v1/uploads",
+        headers=auth(tokens),
+        json={"purpose": purpose, "content_type": "image/jpeg", "size_bytes": len(data)},
+    )
+    assert r.status_code == 201, r.text
+    ticket = r.json()
+    url = ticket["upload_url"].replace("http://test", "")
+    r = await client.put(url, content=data, headers=ticket["headers"])
+    assert r.status_code == 204, r.text
+    r = await client.post(
+        f"/api/v1/uploads/{ticket['media_id']}/complete",
+        headers=auth(tokens),
+        json={"width": 1080, "height": 1350},
+    )
+    assert r.status_code == 200, r.text
+    return r.json()

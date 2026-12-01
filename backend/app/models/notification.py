@@ -66,6 +66,9 @@ class Notification(UUIDPkMixin, CreatedAtMixin, Base):
     __table_args__ = (
         Index("ix_notifications_user_created", "user_id", text("created_at DESC")),
         Index("ix_notifications_user_unread", "user_id", postgresql_where=text("read_at IS NULL")),
+        Index(
+            "ix_notifications_unpushed", "created_at", postgresql_where=text("pushed_at IS NULL")
+        ),
     )
 
     user_id: Mapped[uuid.UUID] = mapped_column(

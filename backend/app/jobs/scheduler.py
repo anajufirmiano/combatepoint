@@ -4,10 +4,11 @@ import asyncio
 import logging
 
 from app.db.session import SessionLocal
-from app.services import events
+from app.services import events, notifications
 
 log = logging.getLogger("combatspot.jobs")
-INTERVAL_SECONDS = 6 * 60 * 60
+SLOW_INTERVAL = 6 * 60 * 60  # materializar datas e encerrar treinos passados
+FAST_INTERVAL = 60  # lembretes e envio de push
 
 
 async def run_once() -> dict[str, int]:
@@ -18,10 +19,24 @@ async def run_once() -> dict[str, int]:
     return {"created": created, "finished": finished}
 
 
-async def loop_forever() -> None:
+async def run_notifications_once() -> dict[str, int]:
+    async with SessionLocal() as db:
+        reminders = await notifications.send_reminders(db)
+        pushed = await notifications.dispatch_pending(db)
+    return {"reminders": reminders, "pushed": pushed}
+
+
+async def _loop(job, interval: int, name: str) -> None:
     while True:
         try:
-            await run_once()
+            await job()
         except Exception:  # noqa: BLE001
-            log.exception("falha no job de ocorrências")
-        await asyncio.sleep(INTERVAL_SECONDS)
+            log.exception("falha no job %s", name)
+        await asyncio.sleep(interval)
+
+
+async def loop_forever() -> None:
+    await asyncio.gather(
+        _loop(run_once, SLOW_INTERVAL, "ocorrências"),
+        _loop(run_notifications_once, FAST_INTERVAL, "notificações"),
+    )
