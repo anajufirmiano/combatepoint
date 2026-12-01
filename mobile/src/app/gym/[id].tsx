@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import {
@@ -16,13 +17,14 @@ import { useFavorites, useGym, useOccurrenceSearch, useToggleFavorite } from '@/
 import type { Gym } from '@/api/types';
 import { Icon } from '@/components/icon';
 import { OccurrenceCard } from '@/components/occurrence-card';
+import { PhotoGallery } from '@/components/photo-gallery';
 import { ModalityTag } from '@/components/tags';
 import { Badge, Button, Card, ErrorState, Loading, SectionTitle } from '@/components/ui';
 import { toIsoWithOffset } from '@/lib/dates';
 import { openDirections } from '@/lib/directions';
 import { formatAddress } from '@/lib/format';
 import { DEVICE_TZ } from '@/lib/map';
-import { colors, font, spacing } from '@/lib/theme';
+import { colors, font, radius, spacing } from '@/lib/theme';
 import { useSession } from '@/stores/session';
 
 export default function GymScreen() {
@@ -36,6 +38,7 @@ export default function GymScreen() {
 
 function GymDetail({ gym }: { gym: Gym }) {
   const isAthlete = useSession((s) => s.user?.role === 'athlete');
+  const isOwner = useSession((s) => s.user?.id === gym.owner_user_id);
   // Data fixada na montagem: uma data nova a cada render mudaria a chave da consulta.
   const [from] = useState(() => toIsoWithOffset(new Date()));
   const upcoming = useOccurrenceSearch({ gym_id: gym.id, tz: DEVICE_TZ, date_from: from, limit: 20 });
@@ -53,6 +56,7 @@ function GymDetail({ gym }: { gym: Gym }) {
       <ScrollView contentContainerStyle={styles.container}>
         <View style={{ gap: spacing.sm }}>
           <View style={styles.titleRow}>
+            {gym.logo_url ? <Image source={{ uri: gym.logo_url }} style={styles.logo} contentFit="cover" /> : null}
             <Text style={[font.title, { flex: 1 }]}>{gym.name}</Text>
             {gym.is_verified ? <Badge label="Verificada" tone="success" /> : null}
           </View>
@@ -104,6 +108,13 @@ function GymDetail({ gym }: { gym: Gym }) {
             <Text style={font.caption}>Nenhum treino aberto marcado.</Text>
           )}
         </View>
+
+        <PhotoGallery
+          target={{ gymId: gym.id }}
+          ownerUserId={gym.owner_user_id}
+          canAdd={isOwner}
+          emptyText={isOwner ? 'Mostre o tatame: adicione fotos da academia.' : 'Esta academia ainda não tem fotos.'}
+        />
       </ScrollView>
     </>
   );
@@ -129,7 +140,8 @@ function FavoriteButton({ gymId }: { gymId: string }) {
 
 const styles = StyleSheet.create({
   container: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xxl * 2 },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  logo: { width: 56, height: 56, borderRadius: radius.lg, backgroundColor: colors.surfaceElevated },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   contacts: { flexDirection: 'row', flexWrap: 'wrap' },
   block: { gap: spacing.sm },

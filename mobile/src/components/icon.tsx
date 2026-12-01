@@ -25,6 +25,13 @@ const ICONS = {
   dashboard: { ios: 'square.grid.2x2', android: 'dashboard' },
   ticket: { ios: 'ticket', android: 'confirmation_number' },
   bolt: { ios: 'bolt.fill', android: 'bolt' },
+  camera: { ios: 'camera', android: 'photo_camera' },
+  bell: { ios: 'bell', android: 'notifications' },
+  trash: { ios: 'trash', android: 'delete' },
+  more: { ios: 'ellipsis', android: 'more_horiz' },
+  settings: { ios: 'gearshape', android: 'settings' },
+  plus: { ios: 'plus', android: 'add' },
+  block: { ios: 'nosign', android: 'block' },
 } satisfies Record<string, { ios: SFSymbol; android: AndroidSymbol }>;
 
 export type IconName = keyof typeof ICONS;

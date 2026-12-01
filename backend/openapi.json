@@ -3657,6 +3657,18 @@
             ],
             "title": "Avatar Url"
           },
+          "avatar_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avatar Id"
+          },
           "city": {
             "anyOf": [
               {
@@ -3988,6 +4000,17 @@
             "type": "string",
             "format": "uuid",
             "title": "User Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
           },
           "created_at": {
             "type": "string",

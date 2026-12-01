@@ -59,6 +59,7 @@ def profile_out(profile: AthleteProfile, viewer: User) -> AthleteProfileOut:
         user_id=profile.user_id,
         full_name=profile.full_name,
         avatar_url=media_url(profile.avatar),
+        avatar_id=profile.avatar_id if viewer.id == profile.user_id else None,
         city=profile.city,
         neighborhood=profile.neighborhood,
         home_location=to_latlng(profile.home_location) if viewer.id == profile.user_id else None,

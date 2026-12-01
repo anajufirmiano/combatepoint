@@ -21,6 +21,21 @@ Expo (SDK 58) + TypeScript + Expo Router. Só iOS e Android: não existe versão
 `localhost` não funciona no celular: ele aponta para o próprio aparelho. No emulador Android,
 use `http://10.0.2.2:8000`.
 
+**Fotos (galeria, foto de perfil e logo):** com `STORAGE_BACKEND=local`, o backend manda o
+celular enviar o arquivo para `PUBLIC_BASE_URL`. Suba a API com o mesmo IP da rede, senão o
+envio falha no celular:
+
+```bash
+PUBLIC_BASE_URL=http://192.168.0.10:8000 uv run uvicorn app.main:app --host 0.0.0.0 --port 8000
+```
+
+No Windows (PowerShell): `$env:PUBLIC_BASE_URL="http://192.168.0.10:8000"` antes do uvicorn.
+
+**Push:** o Expo Go no Android não recebe push. A caixa de avisos (sino) funciona normalmente;
+para receber push no celular é preciso um *development build* (`npx eas-cli@latest build
+--profile development`), que pede uma conta Expo gratuita e grava o `projectId` no `app.json`.
+Sem esse `projectId` o app simplesmente não registra o aparelho.
+
 Contas do seed (senha `combatspot123`): `atleta@combatspot.dev` (atleta) e
 `copa@combatspot.dev`, `tijuca@combatspot.dev`, `barra@combatspot.dev` (academias).
 Ou crie uma conta nova pelo app para ver o onboarding.
@@ -74,5 +89,10 @@ src/
 - **Datas:** tudo no fuso do aparelho; o fuso também vai para a API (`tz`) para o filtro de turno.
 - **Mapa:** começa ao redor da localização (ou do Rio, se ela for negada). Ao arrastar o mapa
   aparece "Buscar nesta área", que passa a buscar pela área visível (bbox).
+- **Imagens:** antes de enviar, o app reduz (800 px para foto de perfil/logo, 1920 px na galeria)
+  e comprime em JPEG. O envio usa a URL assinada que a API devolve (S3/R2 em produção).
+- **Fotos:** a academia posta fotos oficiais (da academia ou de um treino); o atleta posta
+  depois do check-in. O autor apaga a própria foto; a academia oculta qualquer uma da vitrine.
+  Fotos de outras pessoas têm "Denunciar" e "Bloquear".
 - **Mapas em build de produção:** no Expo Go funciona sem chave. Para gerar o app Android
   de loja será preciso uma chave do Google Maps (fase de publicação).

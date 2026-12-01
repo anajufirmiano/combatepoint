@@ -58,8 +58,9 @@ async def test_report_and_block(client, gym_owner):
     # o bloqueio vale para os dois lados
     assert await names(b) == ["Atleta B"]
     assert [
-        x["user_id"] for x in (await client.get("/api/v1/me/blocks", headers=auth(a))).json()
-    ] == [b["user"]["id"]]
+        (x["user_id"], x["name"])
+        for x in (await client.get("/api/v1/me/blocks", headers=auth(a))).json()
+    ] == [(b["user"]["id"], "Atleta B")]
     assert (
         await client.post("/api/v1/me/blocks", headers=auth(a), json={"user_id": a["user"]["id"]})
     ).status_code == 422

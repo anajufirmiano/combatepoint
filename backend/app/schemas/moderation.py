@@ -24,6 +24,7 @@ class BlockIn(BaseModel):
 
 class BlockOut(BaseModel):
     user_id: uuid.UUID
+    name: str | None = None  # nome do atleta ou da academia, para a lista de bloqueados
     created_at: datetime
 
 

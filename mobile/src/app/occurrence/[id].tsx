@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import { Link, Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import {
@@ -18,9 +19,12 @@ import {
   useMyAttendances,
   useMyGyms,
   useOccurrence,
+  useBlockUser,
+  useReport,
 } from '@/api/queries';
 import type { Attendee, OccurrenceDetail } from '@/api/types';
 import { Icon } from '@/components/icon';
+import { PhotoGallery } from '@/components/photo-gallery';
 import { AccessTags, ModalityTag, StatusTag, TodayTag } from '@/components/tags';
 import { Badge, Button, Card, ErrorState, Loading, SectionTitle } from '@/components/ui';
 import { formatDayLabel, formatLongDate, formatTimeRange } from '@/lib/dates';
@@ -126,6 +130,7 @@ function Detail({ o }: { o: OccurrenceDetail }) {
         ) : null}
 
         <Attendees occurrenceId={o.id} />
+        <OccurrencePhotos o={o} />
       </ScrollView>
     </>
   );
@@ -139,6 +144,30 @@ function OwnerBox({ o }: { o: OccurrenceDetail }) {
   if (!gyms.data?.some((g) => g.id === o.gym.id)) return null;
   return (
     <Button title="Gerenciar treino" onPress={() => router.push({ pathname: '/manage/[id]', params: { id: o.id } })} />
+  );
+}
+
+/** Fotos do treino: a academia dona posta as oficiais; atletas, depois do check-in. */
+function OccurrencePhotos({ o }: { o: OccurrenceDetail }) {
+  const user = useSession((s) => s.user);
+  const isGym = user?.role === 'gym';
+  const gyms = useMyGyms(isGym);
+  const mine = useMyAttendances('past', !isGym);
+  const upcoming = useMyAttendances('upcoming', !isGym);
+  const isOwner = !!gyms.data?.some((g) => g.id === o.gym.id);
+  const checkedIn = [...(mine.data ?? []), ...(upcoming.data ?? [])].some(
+    (a) => a.occurrence_id === o.id && !!a.checked_in_at,
+  );
+  return (
+    <PhotoGallery
+      target={{ occurrenceId: o.id }}
+      ownerUserId={isOwner ? (user?.id ?? '') : ''}
+      canAdd={isOwner || checkedIn}
+      title="Fotos do treino"
+      emptyText={
+        isOwner || checkedIn ? 'Nenhuma foto ainda. Que tal postar a primeira?' : 'Quem fizer check-in pode postar fotos deste treino.'
+      }
+    />
   );
 }
 
@@ -240,19 +269,49 @@ function Attendees({ occurrenceId }: { occurrenceId: string }) {
 }
 
 function AttendeeRow({ a }: { a: Attendee }) {
+  const me = useSession((s) => s.user?.id);
+  const block = useBlockUser();
+  const report = useReport();
   const detail = a.modalities
     .map((m) => [m.modality.name, m.rank?.name ?? formatExperience(m.experience_months)].filter(Boolean).join(' '))
     .join(' · ');
+  const options = () =>
+    Alert.alert(a.full_name, undefined, [
+      {
+        text: 'Denunciar',
+        onPress: () =>
+          report.mutate(
+            { target_type: 'user', target_id: a.athlete_id, reason: 'Comportamento impróprio (denúncia pelo app)' },
+            { onSuccess: () => Alert.alert('Denúncia enviada', 'Obrigado. Vamos analisar.'), onError: (e) => Alert.alert(errorMessage(e)) },
+          ),
+      },
+      {
+        text: 'Bloquear',
+        style: 'destructive',
+        onPress: () =>
+          block.mutate({ userId: a.athlete_id, block: true }, { onError: (e) => Alert.alert(errorMessage(e)) }),
+      },
+      { text: 'Cancelar', style: 'cancel' },
+    ]);
   return (
     <View style={styles.attendee}>
       <View style={styles.avatar}>
-        <Text style={styles.avatarText}>{a.full_name.slice(0, 1).toUpperCase()}</Text>
+        {a.avatar_url ? (
+          <Image source={{ uri: a.avatar_url }} style={StyleSheet.absoluteFill} contentFit="cover" />
+        ) : (
+          <Text style={styles.avatarText}>{a.full_name.slice(0, 1).toUpperCase()}</Text>
+        )}
       </View>
       <View style={{ flex: 1 }}>
         <Text style={styles.attendeeName}>{a.full_name}</Text>
         {detail ? <Text style={font.caption}>{detail}</Text> : null}
       </View>
       {a.status === 'pending' ? <Badge label="Pendente" tone="warning" /> : null}
+      {a.athlete_id !== me ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={`Opções para ${a.full_name}`} hitSlop={10} onPress={options}>
+          <Icon name="more" size={20} color={colors.textSecondary} />
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -289,6 +348,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: radius.md,
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.surfaceElevated,

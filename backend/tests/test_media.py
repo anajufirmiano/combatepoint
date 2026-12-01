@@ -41,6 +41,9 @@ async def test_upload_flow_and_served_file(client, gym_owner):
         json={**PROFILE, "avatar_id": media["id"]},
     )
     assert r.json()["avatar_url"] == media["url"]
+    # o próprio atleta recebe o avatar_id para mantê-lo ao editar o perfil
+    me = (await client.get("/api/v1/me/athlete-profile", headers=auth(athlete))).json()
+    assert me["avatar_id"] == media["id"]
 
     # academia não pode usar avatar de atleta como logo, mas pode usar o próprio logo
     gym = await create_gym(client, gym_owner)

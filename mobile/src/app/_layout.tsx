@@ -12,6 +12,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 
+import { PushBridge } from '@/components/push-bridge';
 import { colors, fonts } from '@/lib/theme';
 import { useSession } from '@/stores/session';
 
@@ -67,6 +68,7 @@ export default function RootLayout() {
     <QueryClientProvider client={queryClient}>
       <ThemeProvider value={navTheme}>
         <StatusBar style="light" />
+        {ready ? <PushBridge /> : null}
         <Stack
           screenOptions={{
             headerStyle: { backgroundColor: colors.background },
@@ -95,6 +97,14 @@ export default function RootLayout() {
             <Stack.Screen name="manage/[id]" options={{ title: 'Gerenciar treino' }} />
             <Stack.Screen name="checkin/[id]" options={{ presentation: 'modal', title: 'Check-in' }} />
             <Stack.Screen name="scan/[id]" options={{ presentation: 'modal', title: 'Fazer check-in' }} />
+            <Stack.Screen name="notifications" options={{ title: 'Avisos' }} />
+            <Stack.Screen name="settings/index" options={{ title: 'Configurações' }} />
+            <Stack.Screen name="settings/profile" options={{ title: 'Editar perfil' }} />
+            <Stack.Screen name="settings/gym" options={{ title: 'Editar academia' }} />
+            <Stack.Screen name="settings/areas" options={{ title: 'Áreas de alerta' }} />
+            <Stack.Screen name="settings/area/[id]" options={{ presentation: 'modal', title: 'Área de alerta' }} />
+            <Stack.Screen name="settings/blocked" options={{ title: 'Bloqueados' }} />
+            <Stack.Screen name="settings/delete-account" options={{ title: 'Excluir conta' }} />
             <Stack.Screen
               name="attend/[id]"
               options={{ presentation: 'modal', title: 'Confirmar presença' }}

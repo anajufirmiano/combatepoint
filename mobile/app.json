@@ -8,7 +8,6 @@
     "scheme": "combatspot",
     "userInterfaceStyle": "dark",
     "ios": {
-      "icon": "./assets/expo.icon",
       "bundleIdentifier": "app.combatspot",
       "supportsTablet": false,
       "infoPlist": {
@@ -36,7 +35,7 @@
         {
           "backgroundColor": "#121416",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "imageWidth": 240
         }
       ],
       "expo-secure-store",
@@ -49,8 +48,22 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Usamos a câmera para ler o QR code de check-in do treino.",
+          "cameraPermission": "Usamos a câmera para ler o QR code de check-in e tirar fotos dos treinos.",
           "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Usamos suas fotos para você postar imagens dos treinos e trocar a foto do perfil.",
+          "cameraPermission": "Usamos a câmera para ler o QR code de check-in e tirar fotos dos treinos."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#FF7A2E",
+          "defaultChannel": "default"
         }
       ]
     ],

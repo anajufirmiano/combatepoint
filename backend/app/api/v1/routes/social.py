@@ -123,8 +123,8 @@ async def report(data: ReportIn, user: CurrentUser, db: DB):
 @router.get("/me/blocks", response_model=list[BlockOut], tags=["moderation"])
 async def list_blocks(user: CurrentUser, db: DB):
     return [
-        BlockOut(user_id=b.blocked_id, created_at=b.created_at)
-        for b in await account.list_blocks(db, user)
+        BlockOut(user_id=b.blocked_id, name=name, created_at=b.created_at)
+        for b, name in await account.list_blocks(db, user)
     ]
 
 

@@ -40,6 +40,8 @@ class AthleteProfileOut(BaseModel):
     user_id: uuid.UUID
     full_name: str
     avatar_url: str | None = None
+    # Só para o próprio atleta: reenviado no PUT para manter a foto ao editar o perfil.
+    avatar_id: uuid.UUID | None = None
     city: str | None
     neighborhood: str | None
     home_location: LatLng | None
