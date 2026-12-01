@@ -57,7 +57,9 @@ class Event(UUIDPkMixin, TimestampMixin, Base):
     gym_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("gyms.id", ondelete="CASCADE"), nullable=False
     )
-    created_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), nullable=False)
+    created_by: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
     title: Mapped[str] = mapped_column(Text, nullable=False)
     description: Mapped[str | None] = mapped_column(Text)
     training_type: Mapped[TrainingType] = mapped_column(
@@ -162,6 +164,7 @@ class EventOccurrence(UUIDPkMixin, TimestampMixin, Base):
     confirmed_count: Mapped[int] = mapped_column(
         Integer, nullable=False, default=0, server_default="0"
     )
+    reminder_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     gym_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("gyms.id", ondelete="CASCADE"), nullable=False

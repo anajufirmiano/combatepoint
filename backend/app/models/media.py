@@ -1,7 +1,7 @@
 import uuid
 
 from sqlalchemy import CheckConstraint, ForeignKey, Index, Integer, Text, text
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, CreatedAtMixin, UUIDPkMixin, pg_enum
 from app.models.enums import ContentStatus, MediaPurpose, PhotoKind
@@ -70,3 +70,5 @@ class GalleryPhoto(UUIDPkMixin, CreatedAtMixin, Base):
         nullable=False,
         server_default=ContentStatus.ACTIVE.value,
     )
+
+    media: Mapped[MediaAsset] = relationship(lazy="joined")

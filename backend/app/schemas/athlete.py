@@ -26,6 +26,7 @@ class AthleteProfileIn(BaseModel):
     home_location: LatLng | None = None
     approx_weight_kg: Decimal | None = Field(default=None, ge=30, le=250, decimal_places=1)
     bio: str | None = Field(default=None, max_length=1000)
+    avatar_id: uuid.UUID | None = None
     modalities: list[AthleteModalityIn] = Field(min_length=1)
 
 

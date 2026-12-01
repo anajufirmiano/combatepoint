@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.models import Attendance, Event, EventEquipment, EventOccurrence, Gym, User
-from app.models.enums import EventStatus, OccurrenceStatus, PriceType
+from app.models.enums import EventStatus, NotificationType, OccurrenceStatus, PriceType
 from app.schemas.catalog import EquipmentOut, ModalityBrief
 from app.schemas.event import (
     EventCreate,
@@ -20,7 +20,7 @@ from app.schemas.event import (
     OccurrenceBrief,
     OccurrenceReschedule,
 )
-from app.services import catalog, recurrence
+from app.services import catalog, notifications, recurrence
 from app.services.geo import to_latlng, to_wkt_point
 from app.services.gyms import gym_brief
 
@@ -211,6 +211,8 @@ async def _publish(db: AsyncSession, event: Event) -> None:
     created = await materialize(db, event)
     if created == 0 and event.rrule is not None:
         raise _unprocessable("A repetição não gera nenhuma data futura")
+    await db.refresh(event)
+    await notifications.notify_new_event(db, event)
 
 
 async def publish(db: AsyncSession, event: Event) -> Event:
@@ -224,6 +226,27 @@ async def publish(db: AsyncSession, event: Event) -> Event:
 
 
 async def cancel_event(db: AsyncSession, event: Event) -> Event:
+    if event.status == EventStatus.CANCELLED:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Evento já cancelado")
+    future_ids = list(
+        await db.scalars(
+            select(EventOccurrence.id).where(
+                EventOccurrence.event_id == event.id,
+                EventOccurrence.starts_at >= _now(),
+                EventOccurrence.status == OccurrenceStatus.SCHEDULED,
+            )
+        )
+    )
+    if future_ids and event.status == EventStatus.PUBLISHED:
+        users = await notifications.attendee_user_ids(db, future_ids)
+        await notifications.notify(
+            db,
+            users,
+            NotificationType.OCCURRENCE_CANCELLED,
+            f"Treino cancelado: {event.title}",
+            f"{event.gym.name} cancelou as próximas datas.",
+            {"event_id": event.id},
+        )
     event.status = EventStatus.CANCELLED
     await db.execute(
         update(EventOccurrence)
@@ -398,6 +421,16 @@ async def cancel_occurrence(
         raise HTTPException(status.HTTP_409_CONFLICT, "Este treino não está agendado")
     occ.status = OccurrenceStatus.CANCELLED
     occ.cancel_reason = reason
+    users = await notifications.attendee_user_ids(db, [occ.id])
+    await notifications.notify(
+        db,
+        users,
+        NotificationType.OCCURRENCE_CANCELLED,
+        f"Treino cancelado: {occ.event.title}",
+        f"{notifications.when_pt(occ.starts_at, occ.event.timezone)}"
+        + (f" • {reason}" if reason else ""),
+        {"occurrence_id": occ.id, "event_id": occ.event_id},
+    )
     await db.commit()
     return occ
 
@@ -425,5 +458,15 @@ async def reschedule_occurrence(
     occ.starts_at = starts
     occ.ends_at = starts + timedelta(minutes=minutes)
     occ.is_exception = True
+    occ.reminder_sent_at = None
+    users = await notifications.attendee_user_ids(db, [occ.id])
+    await notifications.notify(
+        db,
+        users,
+        NotificationType.EVENT_UPDATED,
+        f"Treino remarcado: {occ.event.title}",
+        f"Nova data: {notifications.when_pt(starts, occ.event.timezone)}",
+        {"occurrence_id": occ.id, "event_id": occ.event_id},
+    )
     await db.commit()
     return occ

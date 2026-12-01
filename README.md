@@ -15,7 +15,7 @@ combatspot/
 ### Com Docker (recomendado)
 
 ```bash
-docker compose up --build
+docker compose up --build   # API + PostGIS; fotos ficam em disco (STORAGE_BACKEND=local)
 # API em http://localhost:8000  ·  documentação interativa em http://localhost:8000/docs
 docker compose exec api python -m scripts.seed_dev   # academias e treinos de exemplo no RJ
 ```
@@ -45,7 +45,7 @@ uv run pytest            # usa TEST_DATABASE_URL, padrão: localhost:5432/combat
 uv run ruff check . && uv run ruff format --check .
 ```
 
-## O que a Fase 1 entrega
+## Endpoints
 
 | Área | Endpoints (`/api/v1`) |
 |---|---|
@@ -57,6 +57,13 @@ uv run ruff check . && uv run ruff format --check .
 | Eventos | `POST/GET /gyms/{id}/events`, `GET/PATCH /events/{id}`, `POST /events/{id}/publish`, `POST /events/{id}/cancel` |
 | Agenda e mapa | `GET /occurrences/search` (lista), `GET /occurrences/map` (um pin por academia), `GET /occurrences/{id}` |
 | Datas avulsas | `POST /occurrences/{id}/cancel`, `PATCH /occurrences/{id}` (remarcar só esta data) |
+| Presença | `POST/DELETE /occurrences/{id}/attendance` ("Eu vou"), `GET /occurrences/{id}/attendees`, `GET /me/attendances?scope=upcoming\|past` |
+| Aprovação | `POST /attendances/{id}/approve`, `/reject`, `/remove` |
+| Check-in | `POST /occurrences/{id}/check-in` (GPS ou QR), `GET /occurrences/{id}/checkin-code` (academia), `POST /attendances/{id}/check-in` (manual) |
+| Fotos | `POST /uploads` → envio direto ao storage → `POST /uploads/{id}/complete`; `POST/GET /occurrences/{id}/photos`, `POST/GET /gyms/{id}/photos`, `DELETE /photos/{id}` |
+| Favoritos | `PUT/DELETE /gyms/{id}/favorite`, `GET /me/favorites` |
+| Notificações | `POST/DELETE /me/push-devices`, `GET/POST/PATCH/DELETE /me/notification-areas`, `GET /me/notifications`, `GET /me/notifications/unread-count`, `POST /me/notifications/read` |
+| Moderação e conta | `POST /reports`, `GET/POST /me/blocks`, `DELETE /me/blocks/{user_id}`, `POST /me/delete` |
 
 Filtros de `search` e `map`: `lat`/`lng` + `radius_km` **ou** `bbox` (área visível do mapa),
 `date_from`/`date_to` (o app calcula Hoje, Amanhã e Esta semana no fuso do usuário),
@@ -84,6 +91,23 @@ Filtros de `search` e `map`: `lat`/`lng` + `radius_km` **ou** `bbox` (área vis�
 - **Refresh token rotativo** guardado como hash. Reusar um token já trocado derruba todas as
   sessões daquele usuário.
 
-As tabelas de presença (`attendances`), fotos (`media_assets`, `gallery_photos`), moderação
-(`content_reports`, `user_blocks`), favoritos e notificações já existem no banco; os
-endpoints delas entram na Fase 2.
+## Regras da Fase 2
+
+- **Vagas.** "Eu vou" e a aprovação travam a linha da data (`SELECT ... FOR UPDATE`), então
+  duas pessoas não pegam a última vaga ao mesmo tempo. Cancelar ou ser removido libera a vaga.
+- **Equipamentos.** Se o treino tem equipamento obrigatório, o atleta precisa confirmar
+  (`equipment_ack`) que vai levar.
+- **Check-in.** Abre 30 min antes e fecha no fim do treino. Por GPS exige estar a até 300 m;
+  por QR compara o código da data. O check-in libera o atleta a postar fotos (até 10 por treino).
+- **Fotos.** O app pede uma URL pré-assinada, envia a imagem direto ao S3/R2 e confirma; a API
+  confere tamanho e tipo no storage antes de liberar. Com `STORAGE_BACKEND=local` a própria API
+  faz o papel do bucket (dev e testes).
+- **Notificações.** Cada aviso é gravado na caixa de entrada na mesma transação da ação. O envio
+  de push sai depois, por um job a cada minuto (`ENABLE_SCHEDULER=true`), em lotes para a API do
+  Expo; tokens que o Expo diz não existirem mais são apagados. Treino publicado avisa quem tem
+  área de alerta cobrindo o local (com filtro de modalidade e tipo) e quem favoritou a academia,
+  sem duplicar. Há lembrete 2 h antes para os confirmados.
+- **Bloqueio** vale nos dois sentidos: some das listas de participantes e dos feeds de fotos,
+  impede participar de treinos da academia e de receber avisos dela.
+- **Exclusão de conta** exige a senha, libera as vagas que o atleta ocupava e apaga em cascata
+  perfil, academias, eventos e fotos (inclusive os arquivos no storage).
