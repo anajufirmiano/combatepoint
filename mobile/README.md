@@ -1,4 +1,4 @@
-# CombatSpot — app mobile
+# CombatePoint — app mobile
 
 Expo (SDK 58) + TypeScript + Expo Router. Só iOS e Android: não existe versão web.
 

@@ -1,17 +1,26 @@
 import { Link, useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
+
+import { Text } from '@/components/text';
 import MapView, { Marker, type Region } from 'react-native-maps';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { type SearchQuery, useMapPins } from '@/api/queries';
 import type { MapPin } from '@/api/types';
 import { Icon } from '@/components/icon';
+import { AccessTags, ModalityTag, TodayTag } from '@/components/tags';
 import { Button, Chip } from '@/components/ui';
-import { formatWhen } from '@/lib/dates';
+import { formatDayLabel, formatWhen } from '@/lib/dates';
 import { DEVICE_TZ, type When, dateRange, regionToBbox } from '@/lib/map';
-import { TRAINING_TYPE_LABEL, formatDistance, formatPrice } from '@/lib/format';
-import { colors, radius, spacing } from '@/lib/theme';
+import { TRAINING_TYPE_LABEL, formatDistance } from '@/lib/format';
+import { DARK_MAP_STYLE } from '@/lib/map-style';
+import { colors, font, fonts, radius, spacing, TAB_BAR_CLEARANCE } from '@/lib/theme';
 import { useCurrentLocation } from '@/hooks/use-location';
 import { activeFilterCount, filtersToQuery, useFilters } from '@/stores/filters';
 
@@ -67,6 +76,7 @@ export default function MapScreen() {
         ref={mapRef}
         style={StyleSheet.absoluteFill}
         userInterfaceStyle="dark"
+        customMapStyle={DARK_MAP_STYLE}
         showsUserLocation={granted}
         showsMyLocationButton={false}
         initialRegion={{
@@ -83,7 +93,7 @@ export default function MapScreen() {
           <Marker
             key={p.gym.id}
             coordinate={{ latitude: p.gym.location.lat, longitude: p.gym.location.lng }}
-            pinColor={selected?.gym.id === p.gym.id ? colors.text : colors.accent}
+            pinColor={selected?.gym.id === p.gym.id ? colors.textPrimary : colors.primary}
             onPress={(e) => {
               e.stopPropagation();
               setSelected(p);
@@ -156,11 +166,16 @@ function PinCard({ pin, onOpen }: { pin: MapPin; onOpen: (occurrenceId: string) 
             <Text style={styles.cardTitle} numberOfLines={1}>
               {pin.gym.name}
             </Text>
-            <Text style={styles.meta} numberOfLines={1}>
-              {[pin.gym.neighborhood, distance].filter(Boolean).join(' · ')}
-            </Text>
+            <View style={styles.gymMeta}>
+              {pin.gym.neighborhood ? (
+                <Text style={styles.meta} numberOfLines={1}>
+                  {pin.gym.neighborhood}
+                </Text>
+              ) : null}
+              {distance ? <Text style={styles.distance}>{distance}</Text> : null}
+            </View>
           </View>
-          <Icon name="chevron" color={colors.textMuted} />
+          <Icon name="chevron" color={colors.textSecondary} />
         </Pressable>
       </Link>
       <Pressable accessibilityRole="button" onPress={() => onOpen(o.id)} style={styles.next}>
@@ -169,9 +184,15 @@ function PinCard({ pin, onOpen }: { pin: MapPin; onOpen: (occurrenceId: string) 
           {o.title}
         </Text>
         <Text style={styles.meta} numberOfLines={1}>
-          {o.modalities.map((m) => m.name).join(', ')} · {TRAINING_TYPE_LABEL[o.training_type]} ·{' '}
-          {formatPrice(o.price_type, o.price_cents)}
+          {TRAINING_TYPE_LABEL[o.training_type]}
         </Text>
+        <View style={styles.tags}>
+          {formatDayLabel(o.starts_at) === 'Hoje' ? <TodayTag /> : null}
+          {o.modalities.map((m) => (
+            <ModalityTag key={m.id} modality={m} />
+          ))}
+          <AccessTags o={o} />
+        </View>
       </Pressable>
       {pin.occurrences_count > 1 ? (
         <Text style={styles.more}>
@@ -191,22 +212,22 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
-    borderRadius: radius.pill,
-    backgroundColor: colors.surfaceRaised,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceElevated,
     borderWidth: 1,
     borderColor: colors.border,
   },
-  filterText: { color: colors.text, fontWeight: '600' },
+  filterText: { fontFamily: fonts.displaySemi, color: colors.textPrimary },
   searchHere: { alignSelf: 'center', marginTop: spacing.xs },
-  bottom: { position: 'absolute', left: spacing.lg, right: spacing.lg, bottom: spacing.lg, gap: spacing.md },
+  bottom: { position: 'absolute', left: spacing.lg, right: spacing.lg, bottom: TAB_BAR_CLEARANCE - spacing.sm, gap: spacing.md },
   locate: {
     alignSelf: 'flex-end',
     width: 44,
     height: 44,
-    borderRadius: 22,
+    borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.surfaceRaised,
+    backgroundColor: colors.surfaceElevated,
     borderWidth: 1,
     borderColor: colors.border,
   },
@@ -219,15 +240,18 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   cardHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  cardTitle: { color: colors.text, fontSize: 17, fontWeight: '700' },
-  meta: { color: colors.textMuted, fontSize: 13 },
+  cardTitle: { fontFamily: fonts.display, color: colors.textPrimary, fontSize: 18 },
+  gymMeta: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  distance: { ...font.numeric, fontSize: 13 },
+  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, marginTop: 4 },
+  meta: { color: colors.textSecondary, fontSize: 13 },
   next: {
     gap: 2,
     padding: spacing.md,
     borderRadius: radius.md,
-    backgroundColor: colors.surfaceRaised,
+    backgroundColor: colors.surfaceElevated,
   },
-  nextWhen: { color: colors.accent, fontWeight: '700', fontSize: 13 },
-  nextTitle: { color: colors.text, fontWeight: '600', fontSize: 15 },
-  more: { color: colors.textMuted, fontSize: 13 },
+  nextWhen: { fontFamily: fonts.displaySemi, color: colors.primary, fontSize: 14 },
+  nextTitle: { fontFamily: fonts.display, color: colors.textPrimary, fontSize: 16 },
+  more: { color: colors.textSecondary, fontSize: 13 },
 });

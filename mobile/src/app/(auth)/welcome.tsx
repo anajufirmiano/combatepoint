@@ -1,20 +1,26 @@
 import { router } from 'expo-router';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Icon } from '@/components/icon';
+import { FamilyTag } from '@/components/tags';
+import { Logo } from '@/components/logo';
+import { Text } from '@/components/text';
 import { Button } from '@/components/ui';
-import { colors, spacing } from '@/lib/theme';
+import { colors, fonts, spacing } from '@/lib/theme';
 
 export default function Welcome() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.hero}>
-        <Icon name="fight" size={56} color={colors.accent} />
-        <Text style={styles.brand}>CombatSpot</Text>
+        <View style={styles.stripe} />
+        <Logo size={44} />
         <Text style={styles.tagline}>
           Open mats, sparrings e randoris perto de você. Encontre onde rolar hoje.
         </Text>
+        <View style={styles.tags}>
+          <FamilyTag family="grappling" />
+          <FamilyTag family="striking" />
+        </View>
       </View>
       <View style={{ gap: spacing.md }}>
         <Button title="Criar conta" onPress={() => router.push('/register')} />
@@ -32,6 +38,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   hero: { flex: 1, justifyContent: 'center', gap: spacing.lg },
-  brand: { color: colors.text, fontSize: 40, fontWeight: '900', letterSpacing: -1 },
-  tagline: { color: colors.textMuted, fontSize: 18, lineHeight: 26 },
+  stripe: { width: 48, height: 6, backgroundColor: colors.primary },
+  tagline: { fontFamily: fonts.bodyMedium, color: colors.textSecondary, fontSize: 18, lineHeight: 26 },
+  tags: { flexDirection: 'row', gap: spacing.sm },
 });

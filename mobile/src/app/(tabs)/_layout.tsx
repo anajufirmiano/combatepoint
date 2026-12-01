@@ -1,49 +1,44 @@
-import { NativeTabs } from 'expo-router/native-tabs';
+import { Tabs } from 'expo-router/js-tabs';
 
-import { TAB_ICONS } from '@/components/icon';
+import { FloatingTabBar, type TabSpec } from '@/components/tab-bar';
 import { colors } from '@/lib/theme';
 import { useSession } from '@/stores/session';
 
+const ATHLETE_TABS: TabSpec[] = [
+  { name: 'index', label: 'Mapa', icon: 'map' },
+  { name: 'agenda', label: 'Agenda', icon: 'calendar' },
+  { name: 'trainings', label: 'Treinos', icon: 'fight' },
+  { name: 'favorites', label: 'Favoritos', icon: 'heart', iconActive: 'heartFill' },
+  { name: 'profile', label: 'Perfil', icon: 'person' },
+];
+
+const GYM_TABS: TabSpec[] = [
+  { name: 'dashboard', label: 'Painel', icon: 'dashboard' },
+  { name: 'index', label: 'Mapa', icon: 'map' },
+  { name: 'agenda', label: 'Agenda', icon: 'calendar' },
+  { name: 'profile', label: 'Perfil', icon: 'person' },
+];
+
 /**
- * Um único grupo de abas para os dois perfis: as abas que não são do perfil
- * logado ficam escondidas (e inacessíveis).
+ * Um único grupo de abas para os dois perfis. As abas que não são do papel
+ * logado recebem href: null (inacessíveis) e não aparecem na barra.
  */
 export default function TabsLayout() {
   const isGym = useSession((s) => s.user?.role === 'gym');
+  const tabs = isGym ? GYM_TABS : ATHLETE_TABS;
+  const visible = new Set(tabs.map((t) => t.name));
+  const hide = (name: string) => (visible.has(name) ? {} : { href: null });
 
   return (
-    <NativeTabs
-      tintColor={colors.accent}
-      backgroundColor={colors.background}
-      iconColor={{ default: colors.textFaint, selected: colors.accent }}
-      labelStyle={{ default: { color: colors.textMuted }, selected: { color: colors.accent } }}>
-      <NativeTabs.Trigger name="dashboard" hidden={!isGym}>
-        <NativeTabs.Trigger.Icon sf={TAB_ICONS.dashboard.ios} md={TAB_ICONS.dashboard.android} />
-        <NativeTabs.Trigger.Label>Painel</NativeTabs.Trigger.Label>
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="index">
-        <NativeTabs.Trigger.Icon sf={TAB_ICONS.map.ios} md={TAB_ICONS.map.android} />
-        <NativeTabs.Trigger.Label>Mapa</NativeTabs.Trigger.Label>
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="agenda">
-        <NativeTabs.Trigger.Icon sf={TAB_ICONS.calendar.ios} md={TAB_ICONS.calendar.android} />
-        <NativeTabs.Trigger.Label>Agenda</NativeTabs.Trigger.Label>
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="trainings" hidden={isGym}>
-        <NativeTabs.Trigger.Icon sf={TAB_ICONS.fight.ios} md={TAB_ICONS.fight.android} />
-        <NativeTabs.Trigger.Label>Meus treinos</NativeTabs.Trigger.Label>
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="favorites" hidden={isGym}>
-        <NativeTabs.Trigger.Icon
-          sf={{ default: TAB_ICONS.heart.ios, selected: TAB_ICONS.heartFill.ios }}
-          md={{ default: TAB_ICONS.heart.android, selected: TAB_ICONS.heartFill.android }}
-        />
-        <NativeTabs.Trigger.Label>Favoritos</NativeTabs.Trigger.Label>
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="profile">
-        <NativeTabs.Trigger.Icon sf={TAB_ICONS.person.ios} md={TAB_ICONS.person.android} />
-        <NativeTabs.Trigger.Label>Perfil</NativeTabs.Trigger.Label>
-      </NativeTabs.Trigger>
-    </NativeTabs>
+    <Tabs
+      tabBar={(props) => <FloatingTabBar {...props} tabs={tabs} />}
+      screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.background } }}>
+      <Tabs.Screen name="dashboard" options={hide('dashboard')} />
+      <Tabs.Screen name="index" />
+      <Tabs.Screen name="agenda" />
+      <Tabs.Screen name="trainings" options={hide('trainings')} />
+      <Tabs.Screen name="favorites" options={hide('favorites')} />
+      <Tabs.Screen name="profile" />
+    </Tabs>
   );
 }

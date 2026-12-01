@@ -1,6 +1,13 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
+
+import { Text } from '@/components/text';
 
 import { errorMessage } from '@/api/client';
 import { useAttend, useOccurrence } from '@/api/queries';
@@ -56,8 +63,8 @@ export default function AttendModal() {
                 onPress={() =>
                   setChecked(on ? checked.filter((x) => x !== e.item.id) : [...checked, e.item.id])
                 }
-                style={[styles.item, on && { borderColor: colors.accent }]}>
-                <Icon name="check" color={on ? colors.accent : colors.textFaint} />
+                style={[styles.item, on && { borderColor: colors.primary }]}>
+                <Icon name="check" color={on ? colors.primary : colors.borderStrong} />
                 <Text style={[font.body, { flex: 1 }]}>{e.item.name}</Text>
                 {e.is_required ? <Text style={styles.required}>obrigatório</Text> : null}
               </Pressable>
@@ -103,5 +110,5 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     backgroundColor: colors.surface,
   },
-  required: { color: colors.accent, fontSize: 12, fontWeight: '600' },
+  required: { color: colors.primary, fontSize: 12, fontWeight: '600' },
 });

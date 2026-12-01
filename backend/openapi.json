@@ -1,8 +1,8 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "CombatSpot API",
-    "description": "API do app mobile CombatSpot (treinos livres de luta).",
+    "title": "CombatePoint API",
+    "description": "API do app mobile CombatePoint (treinos livres de luta).",
     "version": "0.1.0"
   },
   "paths": {

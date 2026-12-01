@@ -1,10 +1,18 @@
+import { Inter_400Regular } from '@expo-google-fonts/inter/400Regular';
+import { Inter_500Medium } from '@expo-google-fonts/inter/500Medium';
+import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold';
+import { Inter_700Bold } from '@expo-google-fonts/inter/700Bold';
+import { SpaceGrotesk_500Medium } from '@expo-google-fonts/space-grotesk/500Medium';
+import { SpaceGrotesk_600SemiBold } from '@expo-google-fonts/space-grotesk/600SemiBold';
+import { SpaceGrotesk_700Bold } from '@expo-google-fonts/space-grotesk/700Bold';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { useFonts } from 'expo-font';
 import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 
-import { colors } from '@/lib/theme';
+import { colors, fonts } from '@/lib/theme';
 import { useSession } from '@/stores/session';
 
 SplashScreen.preventAutoHideAsync();
@@ -17,10 +25,11 @@ const navTheme = {
   ...DarkTheme,
   colors: {
     ...DarkTheme.colors,
-    primary: colors.accent,
+    primary: colors.primary,
     background: colors.background,
     card: colors.background,
-    text: colors.text,
+    text: colors.textPrimary,
+    notification: colors.accent,
     border: colors.border,
   },
 };
@@ -29,16 +38,27 @@ export default function RootLayout() {
   const status = useSession((s) => s.status);
   const user = useSession((s) => s.user);
   const bootstrap = useSession((s) => s.bootstrap);
+  const [fontsLoaded, fontError] = useFonts({
+    Inter_400Regular,
+    Inter_500Medium,
+    Inter_600SemiBold,
+    Inter_700Bold,
+    SpaceGrotesk_500Medium,
+    SpaceGrotesk_600SemiBold,
+    SpaceGrotesk_700Bold,
+  });
+  // Sem as fontes (erro raro de carregamento) o app segue com a fonte do sistema.
+  const fontsReady = fontsLoaded || !!fontError;
 
   useEffect(() => {
     bootstrap();
   }, [bootstrap]);
 
   useEffect(() => {
-    if (status !== 'loading') SplashScreen.hideAsync();
-  }, [status]);
+    if (status !== 'loading' && fontsReady) SplashScreen.hideAsync();
+  }, [status, fontsReady]);
 
-  if (status === 'loading') return null;
+  if (status === 'loading' || !fontsReady) return null;
 
   const signedIn = status === 'signedIn';
   const ready = signedIn && !!user?.profile_completed;
@@ -50,7 +70,9 @@ export default function RootLayout() {
         <Stack
           screenOptions={{
             headerStyle: { backgroundColor: colors.background },
-            headerTintColor: colors.text,
+            headerTintColor: colors.textPrimary,
+            headerTitleStyle: { fontFamily: fonts.display, fontSize: 18 },
+            headerShadowVisible: false,
             headerBackTitle: 'Voltar',
             contentStyle: { backgroundColor: colors.background },
           }}>

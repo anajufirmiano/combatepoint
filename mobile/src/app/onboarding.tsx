@@ -2,7 +2,15 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import * as Location from 'expo-location';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
+
+import { Text } from '@/components/text';
 import MapView, { Marker } from 'react-native-maps';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { z } from 'zod';
@@ -17,6 +25,7 @@ import {
 } from '@/components/modality-picker';
 import { Button, ErrorState, Loading, SectionTitle, TextField } from '@/components/ui';
 import { parseDecimal } from '@/lib/forms';
+import { DARK_MAP_STYLE } from '@/lib/map-style';
 import { colors, font, radius, spacing } from '@/lib/theme';
 import { FALLBACK_LOCATION, useCurrentLocation } from '@/hooks/use-location';
 import { useSession } from '@/stores/session';
@@ -277,6 +286,7 @@ function GymForm({ modalities }: { modalities: ModalityList }) {
           <MapView
             style={StyleSheet.absoluteFill}
             userInterfaceStyle="dark"
+            customMapStyle={DARK_MAP_STYLE}
             initialRegion={{
               latitude: (location ?? FALLBACK_LOCATION).lat,
               longitude: (location ?? FALLBACK_LOCATION).lng,
@@ -288,7 +298,7 @@ function GymForm({ modalities }: { modalities: ModalityList }) {
             }>
             <Marker
               draggable
-              pinColor={colors.accent}
+              pinColor={colors.primary}
               coordinate={{ latitude: position.lat, longitude: position.lng }}
               onDragEnd={(e) =>
                 setPin({ lat: e.nativeEvent.coordinate.latitude, lng: e.nativeEvent.coordinate.longitude })
@@ -333,7 +343,7 @@ const styles = StyleSheet.create({
     minHeight: 96,
     textAlignVertical: 'top',
     backgroundColor: colors.surface,
-    color: colors.text,
+    color: colors.textPrimary,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,

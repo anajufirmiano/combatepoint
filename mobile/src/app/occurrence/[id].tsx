@@ -1,6 +1,14 @@
 import { Link, Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  Alert,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
+
+import { Text } from '@/components/text';
 
 import { errorMessage } from '@/api/client';
 import {
@@ -12,8 +20,9 @@ import {
 } from '@/api/queries';
 import type { Attendee, OccurrenceDetail } from '@/api/types';
 import { Icon } from '@/components/icon';
+import { AccessTags, ModalityTag, StatusTag, TodayTag } from '@/components/tags';
 import { Badge, Button, Card, ErrorState, Loading, SectionTitle } from '@/components/ui';
-import { formatLongDate, formatTimeRange } from '@/lib/dates';
+import { formatDayLabel, formatLongDate, formatTimeRange } from '@/lib/dates';
 import { openDirections } from '@/lib/directions';
 import {
   ATTENDANCE_LABEL,
@@ -21,9 +30,8 @@ import {
   TRAINING_TYPE_LABEL,
   formatDistance,
   formatExperience,
-  formatPrice,
 } from '@/lib/format';
-import { colors, font, spacing } from '@/lib/theme';
+import { colors, font, radius, spacing } from '@/lib/theme';
 import { useCurrentLocation } from '@/hooks/use-location';
 import { useSession } from '@/stores/session';
 
@@ -52,12 +60,15 @@ function Detail({ o }: { o: OccurrenceDetail }) {
         <View style={{ gap: spacing.sm }}>
           <Text style={font.title}>{o.title}</Text>
           <View style={styles.badges}>
-            {o.status === 'cancelled' ? <Badge label="Cancelado" tone="accent" /> : null}
+            {o.status === 'cancelled' ? <StatusTag label="Cancelado" tone="accent" /> : null}
+            {o.status !== 'cancelled' && formatDayLabel(o.starts_at) === 'Hoje' ? <TodayTag /> : null}
             {o.modalities.map((m) => (
-              <Badge key={m.id} label={m.name} />
+              <ModalityTag key={m.id} modality={m} />
             ))}
-            <Badge label={LEVEL_LABEL[o.level]} />
-            <Badge label={formatPrice(o.price_type, o.price_cents)} tone={o.price_type === 'free' ? 'success' : 'neutral'} />
+          </View>
+          <View style={styles.badges}>
+            <StatusTag label={LEVEL_LABEL[o.level]} tone="neutral" />
+            <AccessTags o={o} />
           </View>
           {o.status === 'cancelled' && o.cancel_reason ? (
             <Text style={styles.cancelled}>Motivo: {o.cancel_reason}</Text>
@@ -95,10 +106,10 @@ function Detail({ o }: { o: OccurrenceDetail }) {
           <View style={styles.block}>
             <SectionTitle>O que levar</SectionTitle>
             {required.map((e) => (
-              <Row key={e.item.id} icon="check" iconColor={colors.accent} text={`${e.item.name} (obrigatório)`} />
+              <Row key={e.item.id} icon="check" iconColor={colors.primary} text={`${e.item.name} (obrigatório)`} />
             ))}
             {optional.map((e) => (
-              <Row key={e.item.id} icon="check" iconColor={colors.textFaint} text={e.item.name} />
+              <Row key={e.item.id} icon="check" iconColor={colors.borderStrong} text={e.item.name} />
             ))}
           </View>
         ) : null}
@@ -232,7 +243,7 @@ function Row({
   icon,
   text,
   chevron,
-  iconColor = colors.textMuted,
+  iconColor = colors.textSecondary,
 }: {
   icon: Parameters<typeof Icon>[0]['name'];
   text: string;
@@ -243,7 +254,7 @@ function Row({
     <View style={styles.row}>
       <Icon name={icon} size={18} color={iconColor} />
       <Text style={[font.body, { flex: 1 }]}>{text}</Text>
-      {chevron ? <Icon name="chevron" size={16} color={colors.textFaint} /> : null}
+      {chevron ? <Icon name="chevron" size={16} color={colors.borderStrong} /> : null}
     </View>
   );
 }
@@ -259,11 +270,11 @@ const styles = StyleSheet.create({
   avatar: {
     width: 36,
     height: 36,
-    borderRadius: 18,
+    borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.surfaceRaised,
+    backgroundColor: colors.surfaceElevated,
   },
-  avatarText: { color: colors.text, fontWeight: '700' },
-  attendeeName: { color: colors.text, fontWeight: '600' },
+  avatarText: { color: colors.textPrimary, fontWeight: '700' },
+  attendeeName: { color: colors.textPrimary, fontWeight: '600' },
 });

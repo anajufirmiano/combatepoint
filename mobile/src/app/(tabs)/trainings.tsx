@@ -7,7 +7,7 @@ import { OccurrenceCard } from '@/components/occurrence-card';
 import { TabScreen } from '@/components/screen';
 import { Chip, EmptyState, ErrorState, Loading } from '@/components/ui';
 import { ATTENDANCE_LABEL } from '@/lib/format';
-import { colors, spacing } from '@/lib/theme';
+import { colors, spacing, TAB_BAR_CLEARANCE } from '@/lib/theme';
 
 export default function MyTrainings() {
   const [scope, setScope] = useState<'upcoming' | 'past'>('upcoming');
@@ -30,7 +30,7 @@ export default function MyTrainings() {
           contentContainerStyle={styles.list}
           ItemSeparatorComponent={() => <View style={{ height: spacing.sm }} />}
           refreshControl={
-            <RefreshControl refreshing={list.isRefetching} onRefresh={() => void list.refetch()} tintColor={colors.accent} />
+            <RefreshControl refreshing={list.isRefetching} onRefresh={() => void list.refetch()} tintColor={colors.primary} />
           }
           renderItem={({ item }) => (
             <OccurrenceCard
@@ -54,5 +54,5 @@ export default function MyTrainings() {
 
 const styles = StyleSheet.create({
   tabs: { flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingBottom: spacing.md },
-  list: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl, flexGrow: 1 },
+  list: { paddingHorizontal: spacing.lg, paddingBottom: TAB_BAR_CLEARANCE, flexGrow: 1 },
 });

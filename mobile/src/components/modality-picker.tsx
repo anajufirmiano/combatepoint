@@ -1,14 +1,13 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+
+import { Text } from '@/components/text';
 
 import type { Modality } from '@/api/types';
+import { FAMILY, FamilyTag, familyOf } from '@/components/tags';
 import { Chip, TextField } from '@/components/ui';
-import { colors, spacing } from '@/lib/theme';
+import { colors, fonts, radius, spacing } from '@/lib/theme';
 
-export const CATEGORY_COLOR = {
-  grappling: colors.grappling,
-  striking: colors.striking,
-  hybrid: colors.hybrid,
-} as const;
+const familyStyle = (m: Modality) => FAMILY[familyOf(m.category)];
 
 export type AthleteModalityValue = {
   modality_id: number;
@@ -16,7 +15,7 @@ export type AthleteModalityValue = {
   experience_months: number | null;
 };
 
-/** Escolha simples de modalidades (perfil da academia, filtros). */
+/** Escolha de modalidades separada em Grappling e Trocação. */
 export function ModalityChips({
   modalities,
   selected,
@@ -27,17 +26,29 @@ export function ModalityChips({
   onChange: (ids: number[]) => void;
 }) {
   return (
-    <View style={styles.wrap}>
-      {modalities.map((m) => {
-        const on = selected.includes(m.id);
+    <View style={{ gap: spacing.md }}>
+      {(['grappling', 'striking'] as const).map((family) => {
+        const items = modalities.filter((m) => familyOf(m.category) === family);
+        if (!items.length) return null;
         return (
-          <Chip
-            key={m.id}
-            label={m.name}
-            selected={on}
-            color={CATEGORY_COLOR[m.category]}
-            onPress={() => onChange(on ? selected.filter((id) => id !== m.id) : [...selected, m.id])}
-          />
+          <View key={family} style={{ gap: spacing.sm }}>
+            <FamilyTag family={family} />
+            <View style={styles.wrap}>
+              {items.map((m) => {
+                const on = selected.includes(m.id);
+                return (
+                  <Chip
+                    key={m.id}
+                    label={m.name}
+                    selected={on}
+                    color={FAMILY[family].color}
+                    tint={FAMILY[family].tint}
+                    onPress={() => onChange(on ? selected.filter((id) => id !== m.id) : [...selected, m.id])}
+                  />
+                );
+              })}
+            </View>
+          </View>
         );
       })}
     </View>
@@ -94,7 +105,8 @@ export function AthleteModalityPicker({
                       key={r.id}
                       label={r.name}
                       selected={v.rank_id === r.id}
-                      color={CATEGORY_COLOR[m.category]}
+                      color={familyStyle(m).color}
+                      tint={familyStyle(m).tint}
                       onPress={() => update(m.id, { rank_id: v.rank_id === r.id ? null : r.id })}
                     />
                   ))}
@@ -123,11 +135,11 @@ const styles = StyleSheet.create({
   detail: {
     gap: spacing.sm,
     padding: spacing.md,
-    borderRadius: 12,
+    borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,
   },
-  name: { color: colors.text, fontWeight: '700', fontSize: 15 },
-  hint: { color: colors.textMuted, fontSize: 13 },
+  name: { color: colors.textPrimary, fontFamily: fonts.display, fontSize: 16 },
+  hint: { color: colors.textSecondary, fontSize: 13 },
 });

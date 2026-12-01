@@ -1,5 +1,7 @@
 import { useRouter } from 'expo-router';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
+
+import { Text } from '@/components/text';
 
 import { useModalities } from '@/api/queries';
 import type { PriceType, SkillLevel, TrainingType } from '@/api/types';
@@ -101,7 +103,7 @@ export default function FiltersModal() {
 const styles = StyleSheet.create({
   container: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xxl },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  hint: { color: colors.textMuted, fontSize: 13 },
+  hint: { color: colors.textSecondary, fontSize: 13 },
   footer: {
     flexDirection: 'row',
     gap: spacing.md,

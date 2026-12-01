@@ -1,6 +1,14 @@
 import { Link } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, RefreshControl, SectionList, StyleSheet, Text, View } from 'react-native';
+import {
+  Pressable,
+  RefreshControl,
+  SectionList,
+  StyleSheet,
+  View,
+} from 'react-native';
+
+import { Text } from '@/components/text';
 
 import { errorMessage } from '@/api/client';
 import { type SearchQuery, useMyGyms, useOccurrenceSearch } from '@/api/queries';
@@ -10,7 +18,7 @@ import { TabScreen } from '@/components/screen';
 import { Chip, EmptyState, ErrorState, Loading } from '@/components/ui';
 import { groupByAgendaSection } from '@/lib/dates';
 import { AGENDA_RANGE_LABEL as RANGE_LABEL, type AgendaRange as Range, DEVICE_TZ, agendaRange } from '@/lib/map';
-import { colors, spacing } from '@/lib/theme';
+import { colors, spacing, TAB_BAR_CLEARANCE } from '@/lib/theme';
 import { useCurrentLocation } from '@/hooks/use-location';
 import { activeFilterCount, filtersToQuery, useFilters } from '@/stores/filters';
 import { useSession } from '@/stores/session';
@@ -41,7 +49,7 @@ export default function AgendaScreen() {
         isGym ? null : (
           <Link href="/filters" asChild>
             <Pressable accessibilityRole="button" accessibilityLabel="Filtros" style={styles.filter}>
-              <Icon name="filter" color={count ? colors.accent : colors.text} />
+              <Icon name="filter" color={count ? colors.primary : colors.textPrimary} />
               {count ? <Text style={styles.count}>{count}</Text> : null}
             </Pressable>
           </Link>
@@ -63,7 +71,7 @@ export default function AgendaScreen() {
           contentContainerStyle={styles.list}
           stickySectionHeadersEnabled={false}
           refreshControl={
-            <RefreshControl refreshing={search.isRefetching} onRefresh={() => void search.refetch()} tintColor={colors.accent} />
+            <RefreshControl refreshing={search.isRefetching} onRefresh={() => void search.refetch()} tintColor={colors.primary} />
           }
           renderSectionHeader={({ section }) => <Text style={styles.section}>{section.title}</Text>}
           renderItem={({ item }) => <OccurrenceCard occurrence={item} showGym={!isGym} />}
@@ -86,8 +94,8 @@ export default function AgendaScreen() {
 
 const styles = StyleSheet.create({
   filter: { flexDirection: 'row', alignItems: 'center', gap: 4, padding: spacing.xs },
-  count: { color: colors.accent, fontWeight: '700' },
+  count: { color: colors.primary, fontWeight: '700' },
   ranges: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingBottom: spacing.md },
-  list: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl, flexGrow: 1 },
-  section: { ...{ color: colors.textMuted, fontWeight: '700', fontSize: 13 }, textTransform: 'uppercase', marginTop: spacing.lg, marginBottom: spacing.sm },
+  list: { paddingHorizontal: spacing.lg, paddingBottom: TAB_BAR_CLEARANCE, flexGrow: 1 },
+  section: { ...{ color: colors.textSecondary, fontWeight: '700', fontSize: 13 }, textTransform: 'uppercase', marginTop: spacing.lg, marginBottom: spacing.sm },
 });

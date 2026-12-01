@@ -1,11 +1,18 @@
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  Alert,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
+
+import { Text } from '@/components/text';
 
 import { API_URL } from '@/api/config';
 import { useAthleteProfile, useMyGyms } from '@/api/queries';
 import { TabScreen } from '@/components/screen';
 import { Badge, Button, Card, Loading, SectionTitle } from '@/components/ui';
 import { formatAddress, formatExperience } from '@/lib/format';
-import { colors, font, spacing } from '@/lib/theme';
+import { colors, font, spacing, TAB_BAR_CLEARANCE } from '@/lib/theme';
 import { useSession } from '@/stores/session';
 
 export default function Profile() {
@@ -76,7 +83,7 @@ function GymSummary() {
 }
 
 const styles = StyleSheet.create({
-  container: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xxl },
+  container: { padding: spacing.lg, gap: spacing.lg, paddingBottom: TAB_BAR_CLEARANCE },
   modality: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  hint: { color: colors.textFaint, fontSize: 12, textAlign: 'center' },
+  hint: { color: colors.borderStrong, fontSize: 12, textAlign: 'center' },
 });

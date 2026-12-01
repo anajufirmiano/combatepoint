@@ -1,13 +1,22 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  Alert,
+  Linking,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
+
+import { Text } from '@/components/text';
 
 import { errorMessage } from '@/api/client';
 import { useFavorites, useGym, useOccurrenceSearch, useToggleFavorite } from '@/api/queries';
 import type { Gym } from '@/api/types';
 import { Icon } from '@/components/icon';
-import { CATEGORY_COLOR } from '@/components/modality-picker';
 import { OccurrenceCard } from '@/components/occurrence-card';
+import { ModalityTag } from '@/components/tags';
 import { Badge, Button, Card, ErrorState, Loading, SectionTitle } from '@/components/ui';
 import { toIsoWithOffset } from '@/lib/dates';
 import { openDirections } from '@/lib/directions';
@@ -49,9 +58,7 @@ function GymDetail({ gym }: { gym: Gym }) {
           </View>
           <View style={styles.badges}>
             {gym.modalities.map((m) => (
-              <View key={m.id} style={[styles.dot, { borderColor: CATEGORY_COLOR[m.category] }]}>
-                <Text style={styles.dotText}>{m.name}</Text>
-              </View>
+              <ModalityTag key={m.id} modality={m} />
             ))}
           </View>
         </View>
@@ -115,7 +122,7 @@ function FavoriteButton({ gymId }: { gymId: string }) {
       accessibilityLabel={shown ? 'Remover dos favoritos' : 'Favoritar academia'}
       hitSlop={12}
       onPress={() => toggle.mutate(!isFavorite, { onError: (e) => Alert.alert(errorMessage(e)) })}>
-      <Icon name={shown ? 'heartFill' : 'heart'} color={shown ? colors.accent : colors.text} size={22} />
+      <Icon name={shown ? 'heartFill' : 'heart'} color={shown ? colors.primary : colors.textPrimary} size={22} />
     </Pressable>
   );
 }
@@ -124,8 +131,6 @@ const styles = StyleSheet.create({
   container: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xxl * 2 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
-  dot: { borderWidth: 1, borderRadius: 999, paddingHorizontal: spacing.sm, paddingVertical: 3 },
-  dotText: { color: colors.text, fontSize: 12, fontWeight: '600' },
   contacts: { flexDirection: 'row', flexWrap: 'wrap' },
   block: { gap: spacing.sm },
 });

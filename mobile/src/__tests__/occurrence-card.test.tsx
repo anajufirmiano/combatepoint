@@ -39,13 +39,25 @@ const base: Occurrence = {
 };
 
 describe('OccurrenceCard', () => {
-  it('mostra treino, academia, distância e preço', async () => {
+  it('mostra treino, academia, distância, horário e selos', async () => {
     await render(<OccurrenceCard occurrence={base} />);
     expect(screen.getByText('Open Mat de sexta')).toBeTruthy();
-    expect(screen.getByText('Academia Leão · Botafogo · 1,5 km')).toBeTruthy();
-    expect(screen.getByText('Jiu-Jitsu · Open Mat')).toBeTruthy();
-    expect(screen.getByText('Grátis')).toBeTruthy();
-    expect(screen.getByText('19h – 20h30')).toBeTruthy();
+    expect(screen.getByText('Academia Leão · Botafogo')).toBeTruthy();
+    expect(screen.getByText('1,5 km')).toBeTruthy();
+    expect(screen.getByText('Open Mat · Todos os níveis')).toBeTruthy();
+    expect(screen.getByText('Jiu-Jitsu')).toBeTruthy();
+    expect(screen.getByText('Entrada gratuita')).toBeTruthy();
+    expect(screen.getByText('19h')).toBeTruthy();
+    expect(screen.getByText('até 20h30')).toBeTruthy();
+    expect(screen.queryByText('Acontecendo hoje')).toBeNull();
+  });
+
+  it('destaca treino de hoje', async () => {
+    const start = new Date(Date.now() + 60 * 60 * 1000);
+    if (start.getDate() !== new Date().getDate()) return; // perto da meia-noite não há "hoje" seguro
+    const end = new Date(start.getTime() + 60 * 60 * 1000);
+    await render(<OccurrenceCard occurrence={{ ...base, starts_at: start.toISOString(), ends_at: end.toISOString() }} />);
+    expect(screen.getByText('Acontecendo hoje')).toBeTruthy();
   });
 
   it('avisa quando é com aprovação, lotado ou cancelado', async () => {
@@ -54,9 +66,15 @@ describe('OccurrenceCard', () => {
         occurrence={{ ...base, access_mode: 'approval_required', capacity: 4, status: 'cancelled', price_type: 'day_use', price_cents: 3000 }}
       />,
     );
-    expect(screen.getByText('Com aprovação')).toBeTruthy();
-    expect(screen.getByText('Lotado')).toBeTruthy();
+    expect(screen.getByText('Sob aprovação')).toBeTruthy();
     expect(screen.getByText('Cancelado')).toBeTruthy();
+    // Cancelado já diz tudo: não mostra "Lotado" junto
+    expect(screen.queryByText('Lotado')).toBeNull();
     expect(screen.getByText('Day use R$ 30')).toBeTruthy();
+  });
+
+  it('avisa quando está lotado', async () => {
+    await render(<OccurrenceCard occurrence={{ ...base, capacity: 4 }} />);
+    expect(screen.getByText('Lotado')).toBeTruthy();
   });
 });

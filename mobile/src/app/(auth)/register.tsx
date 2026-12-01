@@ -7,16 +7,17 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
+
+import { Text } from '@/components/text';
 import { z } from 'zod';
 
 import { api, errorMessage } from '@/api/client';
 import { Icon, type IconName } from '@/components/icon';
 import { Button, TextField } from '@/components/ui';
 import { emailSchema, passwordSchema } from '@/lib/forms';
-import { colors, font, radius, spacing } from '@/lib/theme';
+import { colors, font, radius, spacing, tints } from '@/lib/theme';
 import { useSession } from '@/stores/session';
 
 const schema = z.object({
@@ -80,7 +81,7 @@ export default function Register() {
                     accessibilityState={{ selected }}
                     onPress={() => field.onChange(r.value)}
                     style={[styles.role, selected && styles.roleSelected]}>
-                    <Icon name={r.icon} size={28} color={selected ? colors.accent : colors.textMuted} />
+                    <Icon name={r.icon} size={28} color={selected ? colors.primary : colors.textSecondary} />
                     <View style={{ flex: 1 }}>
                       <Text style={font.heading}>{r.title}</Text>
                       <Text style={font.caption}>{r.text}</Text>
@@ -139,5 +140,5 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     backgroundColor: colors.surface,
   },
-  roleSelected: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
+  roleSelected: { borderColor: colors.primary, backgroundColor: tints.primary },
 });

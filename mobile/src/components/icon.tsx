@@ -23,6 +23,8 @@ const ICONS = {
   search: { ios: 'magnifyingglass', android: 'search' },
   close: { ios: 'xmark', android: 'close' },
   dashboard: { ios: 'square.grid.2x2', android: 'dashboard' },
+  ticket: { ios: 'ticket', android: 'confirmation_number' },
+  bolt: { ios: 'bolt.fill', android: 'bolt' },
 } satisfies Record<string, { ios: SFSymbol; android: AndroidSymbol }>;
 
 export type IconName = keyof typeof ICONS;
@@ -30,7 +32,7 @@ export type IconName = keyof typeof ICONS;
 export function Icon({
   name,
   size = 20,
-  color = colors.text,
+  color = colors.textPrimary,
 }: {
   name: IconName;
   size?: number;
