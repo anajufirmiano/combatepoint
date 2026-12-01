@@ -332,3 +332,178 @@ export function useQrCheckIn(occurrenceId: string) {
       ]),
   });
 }
+
+// ---------------------------------------------------------------- fotos, avisos e conta (Fase 4B)
+
+export type PhotoTarget = { occurrenceId: string } | { gymId: string };
+
+export const extraKeys = {
+  photos: (t: PhotoTarget) => ['photos', 'occurrenceId' in t ? `o:${t.occurrenceId}` : `g:${t.gymId}`] as const,
+  notifications: ['me', 'notifications'] as const,
+  unread: ['me', 'notifications', 'unread'] as const,
+  areas: ['me', 'notification-areas'] as const,
+  blocks: ['me', 'blocks'] as const,
+};
+
+export function usePhotos(target: PhotoTarget) {
+  return useQuery({
+    queryKey: extraKeys.photos(target),
+    queryFn: () =>
+      'occurrenceId' in target
+        ? unwrap(
+            api.GET('/api/v1/occurrences/{occurrence_id}/photos', {
+              params: { path: { occurrence_id: target.occurrenceId }, query: { limit: 60 } },
+            }),
+          )
+        : unwrap(
+            api.GET('/api/v1/gyms/{gym_id}/photos', {
+              params: { path: { gym_id: target.gymId }, query: { limit: 60 } },
+            }),
+          ),
+  });
+}
+
+export function useAddPhotos(target: PhotoTarget) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { media_ids: string[]; caption?: string | null }) =>
+      'occurrenceId' in target
+        ? unwrap(
+            api.POST('/api/v1/occurrences/{occurrence_id}/photos', {
+              params: { path: { occurrence_id: target.occurrenceId } },
+              body,
+            }),
+          )
+        : unwrap(api.POST('/api/v1/gyms/{gym_id}/photos', { params: { path: { gym_id: target.gymId } }, body })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['photos'] }),
+  });
+}
+
+export function useDeletePhoto() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (photoId: string) =>
+      unwrap(api.DELETE('/api/v1/photos/{photo_id}', { params: { path: { photo_id: photoId } } })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['photos'] }),
+  });
+}
+
+export function useNotifications() {
+  return useQuery({
+    queryKey: extraKeys.notifications,
+    queryFn: () => unwrap(api.GET('/api/v1/me/notifications', { params: { query: { limit: 50 } } })),
+  });
+}
+
+/** Contador de não lidas: atualiza sozinho a cada minuto enquanto o app está aberto. */
+export function useUnreadCount(enabled = true) {
+  return useQuery({
+    queryKey: extraKeys.unread,
+    queryFn: () => unwrap(api.GET('/api/v1/me/notifications/unread-count')),
+    select: (d) => d.unread_count,
+    refetchInterval: 60_000,
+    enabled,
+  });
+}
+
+export function useMarkRead() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { ids?: string[]; all?: boolean }) =>
+      unwrap(api.POST('/api/v1/me/notifications/read', { body: { ids: body.ids ?? [], all: body.all ?? false } })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: extraKeys.notifications }),
+  });
+}
+
+export function useNotificationAreas() {
+  return useQuery({
+    queryKey: extraKeys.areas,
+    queryFn: () => unwrap(api.GET('/api/v1/me/notification-areas')),
+  });
+}
+
+export function useSaveArea(areaId?: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: import('./types').NotificationAreaIn) =>
+      areaId
+        ? unwrap(api.PATCH('/api/v1/me/notification-areas/{area_id}', { params: { path: { area_id: areaId } }, body }))
+        : unwrap(api.POST('/api/v1/me/notification-areas', { body })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: extraKeys.areas }),
+  });
+}
+
+export function useAreaAction() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, active }: { id: string; active?: boolean }) => {
+      const params = { path: { area_id: id } };
+      return active === undefined
+        ? unwrap(api.DELETE('/api/v1/me/notification-areas/{area_id}', { params }))
+        : unwrap(api.PATCH('/api/v1/me/notification-areas/{area_id}', { params, body: { is_active: active } }));
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: extraKeys.areas }),
+  });
+}
+
+export function useBlocks() {
+  return useQuery({ queryKey: extraKeys.blocks, queryFn: () => unwrap(api.GET('/api/v1/me/blocks')) });
+}
+
+/** Bloquear ou desbloquear: some das fotos e listas dos dois lados. */
+export function useBlockUser() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userId, block }: { userId: string; block: boolean }) =>
+      unwrap(
+        block
+          ? api.POST('/api/v1/me/blocks', { body: { user_id: userId } })
+          : api.DELETE('/api/v1/me/blocks/{user_id}', { params: { path: { user_id: userId } } }),
+      ),
+    onSuccess: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: extraKeys.blocks }),
+        qc.invalidateQueries({ queryKey: ['photos'] }),
+        qc.invalidateQueries({ queryKey: ['occurrences'] }),
+      ]),
+  });
+}
+
+export function useReport() {
+  return useMutation({
+    mutationFn: (body: { target_type: import('./types').ReportTarget; target_id: string; reason: string }) =>
+      unwrap(api.POST('/api/v1/reports', { body })),
+  });
+}
+
+export function useSaveAthleteProfile() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: import('./types').AthleteProfileIn) => unwrap(api.PUT('/api/v1/me/athlete-profile', { body })),
+    onSuccess: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: keys.athleteProfile }),
+        qc.invalidateQueries({ queryKey: ['occurrences'] }),
+      ]),
+  });
+}
+
+export function useUpdateGym(gymId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: import('./types').GymUpdate) =>
+      unwrap(api.PATCH('/api/v1/gyms/{gym_id}', { params: { path: { gym_id: gymId } }, body })),
+    onSuccess: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: keys.myGyms }),
+        qc.invalidateQueries({ queryKey: ['gyms'] }),
+        qc.invalidateQueries({ queryKey: ['occurrences'] }),
+      ]),
+  });
+}
+
+export function useDeleteAccount() {
+  return useMutation({
+    mutationFn: (password: string) => unwrap(api.POST('/api/v1/me/delete', { body: { password } })),
+  });
+}

@@ -1,45 +1,43 @@
-import {
-  Alert,
-  ScrollView,
-  StyleSheet,
-  View,
-} from 'react-native';
+import { Image } from 'expo-image';
+import { useRouter } from 'expo-router';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
-import { Text } from '@/components/text';
-
-import { API_URL } from '@/api/config';
 import { useAthleteProfile, useMyGyms } from '@/api/queries';
 import { TabScreen } from '@/components/screen';
+import { FamilyTag, familyOf } from '@/components/tags';
+import { Text } from '@/components/text';
 import { Badge, Button, Card, Loading, SectionTitle } from '@/components/ui';
 import { formatAddress, formatExperience } from '@/lib/format';
-import { colors, font, spacing, TAB_BAR_CLEARANCE } from '@/lib/theme';
+import { colors, font, fonts, radius, spacing, TAB_BAR_CLEARANCE } from '@/lib/theme';
 import { useSession } from '@/stores/session';
 
 export default function Profile() {
-  const user = useSession((s) => s.user);
-  const signOut = useSession((s) => s.signOut);
-  const isGym = user?.role === 'gym';
-
-  const confirmSignOut = () =>
-    Alert.alert('Sair da conta?', undefined, [
-      { text: 'Cancelar', style: 'cancel' },
-      { text: 'Sair', style: 'destructive', onPress: () => void signOut() },
-    ]);
+  const router = useRouter();
+  const isGym = useSession((s) => s.user?.role === 'gym');
 
   return (
     <TabScreen title="Perfil">
       <ScrollView contentContainerStyle={styles.container}>
         {isGym ? <GymSummary /> : <AthleteSummary />}
-        <Card>
-          <Text style={font.caption}>Conta</Text>
-          <Text style={font.body}>{user?.email}</Text>
-          <Badge label={isGym ? 'Academia' : 'Atleta'} />
-        </Card>
-        <Text style={styles.hint}>Edição de perfil e configurações chegam na próxima fase.</Text>
-        <Button title="Sair" variant="danger" onPress={confirmSignOut} />
-        {__DEV__ ? <Text style={styles.hint}>API: {API_URL}</Text> : null}
+        <Button
+          title={isGym ? 'Editar academia' : 'Editar perfil'}
+          onPress={() => router.push(isGym ? '/settings/gym' : '/settings/profile')}
+        />
+        <Button title="Configurações" variant="secondary" onPress={() => router.push('/settings')} />
       </ScrollView>
     </TabScreen>
+  );
+}
+
+function Picture({ uri, name }: { uri?: string | null; name: string }) {
+  return (
+    <View style={styles.picture}>
+      {uri ? (
+        <Image source={{ uri }} style={StyleSheet.absoluteFill} contentFit="cover" />
+      ) : (
+        <Text style={styles.initial}>{name.slice(0, 1).toUpperCase()}</Text>
+      )}
+    </View>
   );
 }
 
@@ -50,18 +48,27 @@ function AthleteSummary() {
   if (!p) return null;
   return (
     <Card>
-      <Text style={font.heading}>{p.full_name}</Text>
-      {p.city || p.neighborhood ? (
-        <Text style={font.caption}>{[p.neighborhood, p.city].filter(Boolean).join(', ')}</Text>
-      ) : null}
-      {p.approx_weight_kg ? <Text style={font.caption}>~{p.approx_weight_kg} kg</Text> : null}
+      <View style={styles.head}>
+        <Picture uri={p.avatar_url} name={p.full_name} />
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={font.heading}>{p.full_name}</Text>
+          {p.city || p.neighborhood ? (
+            <Text style={font.caption}>{[p.neighborhood, p.city].filter(Boolean).join(', ')}</Text>
+          ) : null}
+          {p.approx_weight_kg ? <Text style={styles.weight}>~{Number(p.approx_weight_kg)} kg</Text> : null}
+        </View>
+      </View>
+      {p.bio ? <Text style={font.body}>{p.bio}</Text> : null}
       <SectionTitle>Modalidades</SectionTitle>
       {p.modalities.map((m) => (
         <View key={m.modality.id} style={styles.modality}>
-          <Text style={font.body}>{m.modality.name}</Text>
-          <Text style={font.caption}>
-            {[m.rank?.name, formatExperience(m.experience_months)].filter(Boolean).join(' · ')}
-          </Text>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={styles.modalityName}>{m.modality.name}</Text>
+            <Text style={font.caption}>
+              {[m.rank?.name, formatExperience(m.experience_months)].filter(Boolean).join(' · ')}
+            </Text>
+          </View>
+          <FamilyTag family={familyOf(m.modality.category)} />
         </View>
       ))}
     </Card>
@@ -75,7 +82,13 @@ function GymSummary() {
   if (!gym) return null;
   return (
     <Card>
-      <Text style={font.heading}>{gym.name}</Text>
+      <View style={styles.head}>
+        <Picture uri={gym.logo_url} name={gym.name} />
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={font.heading}>{gym.name}</Text>
+          {gym.is_verified ? <Badge label="Verificada" tone="success" /> : null}
+        </View>
+      </View>
       <Text style={font.caption}>{formatAddress(gym)}</Text>
       <Text style={font.caption}>{gym.modalities.map((m) => m.name).join(', ')}</Text>
     </Card>
@@ -84,6 +97,20 @@ function GymSummary() {
 
 const styles = StyleSheet.create({
   container: { padding: spacing.lg, gap: spacing.lg, paddingBottom: TAB_BAR_CLEARANCE },
-  modality: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  hint: { color: colors.borderStrong, fontSize: 12, textAlign: 'center' },
+  head: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
+  picture: {
+    width: 72,
+    height: 72,
+    borderRadius: radius.lg,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surfaceElevated,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  initial: { fontFamily: fonts.display, fontSize: 28, color: colors.textSecondary },
+  weight: { ...font.numeric, fontSize: 13, color: colors.textSecondary },
+  modality: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.md },
+  modalityName: { fontFamily: fonts.bodySemi, color: colors.textPrimary },
 });

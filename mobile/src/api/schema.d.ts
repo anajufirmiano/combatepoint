@@ -913,6 +913,8 @@ export interface components {
             full_name: string;
             /** Avatar Url */
             avatar_url?: string | null;
+            /** Avatar Id */
+            avatar_id?: string | null;
             /** City */
             city: string | null;
             /** Neighborhood */
@@ -1026,6 +1028,8 @@ export interface components {
              * Format: uuid
              */
             user_id: string;
+            /** Name */
+            name?: string | null;
             /**
              * Created At
              * Format: date-time

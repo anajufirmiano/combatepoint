@@ -5,15 +5,17 @@ import uuid
 from datetime import UTC, datetime
 
 from fastapi import HTTPException, status
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import verify_password
 from app.models import (
+    AthleteProfile,
     Attendance,
     ContentReport,
     EventOccurrence,
+    Gym,
     MediaAsset,
     PushDevice,
     User,
@@ -55,14 +57,23 @@ async def unblock(db: AsyncSession, user: User, target_id: uuid.UUID) -> None:
     await db.commit()
 
 
-async def list_blocks(db: AsyncSession, user: User) -> list[UserBlock]:
-    return list(
-        await db.scalars(
-            select(UserBlock)
-            .where(UserBlock.blocker_id == user.id)
-            .order_by(UserBlock.created_at.desc())
-        )
+async def list_blocks(db: AsyncSession, user: User) -> list[tuple[UserBlock, str | None]]:
+    """Bloqueios feitos pelo usuário, com o nome do atleta ou da academia bloqueada."""
+    gym_name = (
+        select(Gym.name)
+        .where(Gym.owner_user_id == UserBlock.blocked_id)
+        .order_by(Gym.created_at)
+        .limit(1)
+        .scalar_subquery()
     )
+    name = func.coalesce(AthleteProfile.full_name, gym_name)
+    rows = await db.execute(
+        select(UserBlock, name)
+        .outerjoin(AthleteProfile, AthleteProfile.user_id == UserBlock.blocked_id)
+        .where(UserBlock.blocker_id == user.id)
+        .order_by(UserBlock.created_at.desc())
+    )
+    return [(b, n) for b, n in rows.all()]
 
 
 async def delete_account(db: AsyncSession, user: User, password: str) -> None:
