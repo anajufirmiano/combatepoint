@@ -1,0 +1,42 @@
+import type { AndroidSymbol, SFSymbol } from 'expo-symbols';
+import { SymbolView } from 'expo-symbols';
+
+import { colors } from '@/lib/theme';
+
+const ICONS = {
+  map: { ios: 'map', android: 'map' },
+  calendar: { ios: 'calendar', android: 'calendar_month' },
+  fight: { ios: 'figure.martial.arts', android: 'sports_martial_arts' },
+  heart: { ios: 'heart', android: 'favorite_border' },
+  heartFill: { ios: 'heart.fill', android: 'favorite' },
+  person: { ios: 'person.crop.circle', android: 'person' },
+  filter: { ios: 'line.3.horizontal.decrease.circle', android: 'tune' },
+  route: { ios: 'arrow.triangle.turn.up.right.diamond', android: 'directions' },
+  pin: { ios: 'mappin.and.ellipse', android: 'location_on' },
+  check: { ios: 'checkmark.circle.fill', android: 'check_circle' },
+  clock: { ios: 'clock', android: 'schedule' },
+  chevron: { ios: 'chevron.right', android: 'chevron_right' },
+  locate: { ios: 'location', android: 'my_location' },
+  logout: { ios: 'rectangle.portrait.and.arrow.right', android: 'logout' },
+  group: { ios: 'person.3', android: 'groups' },
+  shield: { ios: 'shield', android: 'shield' },
+  search: { ios: 'magnifyingglass', android: 'search' },
+  close: { ios: 'xmark', android: 'close' },
+  dashboard: { ios: 'square.grid.2x2', android: 'dashboard' },
+} satisfies Record<string, { ios: SFSymbol; android: AndroidSymbol }>;
+
+export type IconName = keyof typeof ICONS;
+
+export function Icon({
+  name,
+  size = 20,
+  color = colors.text,
+}: {
+  name: IconName;
+  size?: number;
+  color?: string;
+}) {
+  return <SymbolView name={ICONS[name]} size={size} tintColor={color} />;
+}
+
+export const TAB_ICONS = ICONS;
