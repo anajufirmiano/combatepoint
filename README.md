@@ -1,0 +1,89 @@
+# CombatSpot
+
+App **mobile** (Android e iOS) para encontrar e divulgar treinos livres de luta: Open Mat,
+Sparring Aberto, Randori/Interclubes e Treino Conjunto, em Jiu-Jitsu, Luta-Livre Esportiva,
+Judô, Muay Thai, Boxe, Taekwondo, Wrestling e MMA. Não há versão web.
+
+```
+combatspot/
+├── backend/   # FastAPI + SQLAlchemy 2 (async) + GeoAlchemy2 + PostgreSQL/PostGIS   ← Fase 1
+└── mobile/    # Expo + TypeScript + Expo Router                                      ← fases seguintes
+```
+
+## Rodando o backend
+
+### Com Docker (recomendado)
+
+```bash
+docker compose up --build
+# API em http://localhost:8000  ·  documentação interativa em http://localhost:8000/docs
+docker compose exec api python -m scripts.seed_dev   # academias e treinos de exemplo no RJ
+```
+
+### Sem Docker (precisa de um PostgreSQL 16 com PostGIS rodando)
+
+```bash
+cd backend
+cp .env.example .env
+uv sync
+uv run alembic upgrade head
+uv run python -m scripts.seed_dev
+uv run uvicorn app.main:app --reload
+```
+
+Contas do seed (senha `combatspot123`): `atleta@combatspot.dev`, `copa@combatspot.dev`,
+`tijuca@combatspot.dev`, `barra@combatspot.dev`.
+
+### Testes
+
+Os testes rodam contra um PostGIS de verdade (as consultas geográficas não dá para simular).
+Eles criam o banco `combatspot_test` do zero e aplicam a migração a cada execução.
+
+```bash
+cd backend
+uv run pytest            # usa TEST_DATABASE_URL, padrão: localhost:5432/combatspot_test
+uv run ruff check . && uv run ruff format --check .
+```
+
+## O que a Fase 1 entrega
+
+| Área | Endpoints (`/api/v1`) |
+|---|---|
+| Autenticação | `POST /auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout` |
+| Conta | `GET /me`, `GET/PUT /me/athlete-profile`, `GET /me/gyms` |
+| Catálogos | `GET /catalog/modalities` (com graduações), `GET /catalog/equipment` |
+| Atletas | `GET /athletes/{id}` |
+| Academias | `POST /gyms`, `GET /gyms/nearby`, `GET/PATCH /gyms/{id}` |
+| Eventos | `POST/GET /gyms/{id}/events`, `GET/PATCH /events/{id}`, `POST /events/{id}/publish`, `POST /events/{id}/cancel` |
+| Agenda e mapa | `GET /occurrences/search` (lista), `GET /occurrences/map` (um pin por academia), `GET /occurrences/{id}` |
+| Datas avulsas | `POST /occurrences/{id}/cancel`, `PATCH /occurrences/{id}` (remarcar só esta data) |
+
+Filtros de `search` e `map`: `lat`/`lng` + `radius_km` **ou** `bbox` (área visível do mapa),
+`date_from`/`date_to` (o app calcula Hoje, Amanhã e Esta semana no fuso do usuário),
+`modality_ids`, `training_types`, `levels`, `price_type` (grátis ou day use), `access_mode`,
+`shift` (morning, afternoon, evening) e `gym_id`.
+
+## Decisões de modelagem
+
+- **Regra x datas concretas.** `events` guarda a regra do treino (RRULE semanal, ex.: todo
+  sábado). `event_occurrences` guarda cada data. O "Eu vou", o check-in e as fotos se ligam à
+  data, não à série.
+- **Janela móvel de 60 dias.** Ao publicar, o backend gera as datas dos próximos 60 dias. Um job
+  (a cada 6 h com `ENABLE_SCHEDULER=true`, ou `python -m app.jobs.materialize_occurrences` via
+  cron) estende a janela e marca treinos passados como encerrados.
+- **Remarcar ou cancelar uma data não é desfeito pelo job.** Cada data guarda
+  `original_starts_at`, a vaga que ela ocupa na regra; a unicidade é sobre esse campo.
+- **Fuso por evento.** A expansão acontece no fuso do evento, então "15h" continua 15h locais.
+- **Geografia.** Pontos em `geography(Point, 4326)` (distâncias em metros) com índices GIST em
+  academias, eventos, datas, atletas e áreas de notificação. `event_occurrences` repete
+  `gym_id` e `location` do evento para a busca do mapa sair de um único índice.
+- **Áreas de notificação** guardam o círculo já calculado (`coverage`, coluna gerada com
+  `ST_Buffer`), para que "quem avisar deste treino novo?" seja um `ST_Intersects` indexado.
+- **Privacidade.** O peso aproximado do atleta só aparece para ele mesmo e para academias; a
+  localização de casa só para ele mesmo.
+- **Refresh token rotativo** guardado como hash. Reusar um token já trocado derruba todas as
+  sessões daquele usuário.
+
+As tabelas de presença (`attendances`), fotos (`media_assets`, `gallery_photos`), moderação
+(`content_reports`, `user_blocks`), favoritos e notificações já existem no banco; os
+endpoints delas entram na Fase 2.

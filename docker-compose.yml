@@ -1,0 +1,41 @@
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_USER: combatspot
+      POSTGRES_PASSWORD: combatspot
+      POSTGRES_DB: combatspot
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U combatspot"]
+      interval: 5s
+      retries: 10
+
+  minio:  # S3 local para as fotos (usado a partir da Fase 2)
+    image: minio/minio:RELEASE.2025-04-22T22-12-26Z
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: combatspot
+      MINIO_ROOT_PASSWORD: combatspot123
+    ports: ["9000:9000", "9001:9001"]
+    volumes: [miniodata:/data]
+
+  api:
+    build: ./backend
+    env_file: ./backend/.env.example
+    environment:
+      DATABASE_URL: postgresql+asyncpg://combatspot:combatspot@db:5432/combatspot
+      S3_ENDPOINT_URL: http://minio:9000
+      ENABLE_SCHEDULER: "true"
+    ports: ["8000:8000"]
+    depends_on:
+      db: { condition: service_healthy }
+    command: >
+      sh -c "alembic upgrade head &&
+             uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
+    volumes: ["./backend/app:/app/app"]
+
+volumes:
+  pgdata:
+  miniodata:

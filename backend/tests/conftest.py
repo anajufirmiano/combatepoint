@@ -1,0 +1,156 @@
+import asyncio
+import os
+from collections.abc import AsyncIterator
+from datetime import date, timedelta
+
+import asyncpg
+import pytest
+from alembic.config import Config
+from httpx import ASGITransport, AsyncClient
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy.pool import NullPool
+
+from alembic import command
+from app.db.session import get_db
+from app.main import app
+
+TEST_DB_URL = os.getenv(
+    "TEST_DATABASE_URL",
+    "postgresql+asyncpg://combatspot:combatspot@localhost:5432/combatspot_test",
+)
+
+# Catálogos (seeds da migração) são preservados entre os testes
+TRUNCATE = (
+    "TRUNCATE users, gyms, events, event_occurrences, attendances, media_assets, "
+    "gallery_photos, notification_areas, notifications, content_reports RESTART IDENTITY CASCADE"
+)
+
+
+async def _recreate_database() -> None:
+    dsn = TEST_DB_URL.replace("+asyncpg", "")
+    base, name = dsn.rsplit("/", 1)
+    conn = await asyncpg.connect(f"{base}/postgres")
+    try:
+        await conn.execute(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
+        await conn.execute(f'CREATE DATABASE "{name}"')
+    finally:
+        await conn.close()
+
+
+@pytest.fixture(scope="session", autouse=True)
+def migrated_db():
+    """Cria o banco de teste do zero e aplica as migrações (testa a migração também)."""
+    asyncio.run(_recreate_database())
+    cfg = Config("alembic.ini")
+    cfg.attributes["database_url"] = TEST_DB_URL
+    command.upgrade(cfg, "head")
+    yield
+
+
+@pytest.fixture(scope="session")
+async def sessionmaker_(migrated_db):
+    engine = create_async_engine(TEST_DB_URL, poolclass=NullPool)
+    yield async_sessionmaker(engine, expire_on_commit=False)
+    await engine.dispose()
+
+
+@pytest.fixture(autouse=True)
+async def clean_tables(sessionmaker_):
+    async with sessionmaker_() as s:
+        await s.execute(text(TRUNCATE))
+        await s.commit()
+    yield
+
+
+@pytest.fixture
+async def db(sessionmaker_):
+    async with sessionmaker_() as s:
+        yield s
+
+
+@pytest.fixture
+async def client(sessionmaker_) -> AsyncIterator[AsyncClient]:
+    async def _get_db():
+        async with sessionmaker_() as s:
+            yield s
+
+    app.dependency_overrides[get_db] = _get_db
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
+        yield c
+    app.dependency_overrides.clear()
+
+
+# --- Helpers -----------------------------------------------------------------
+
+COPACABANA = {"lat": -22.9711, "lng": -43.1822}
+IPANEMA = {"lat": -22.9838, "lng": -43.2096}  # ~3 km de Copacabana
+BARRA = {"lat": -23.0004, "lng": -43.3659}  # ~19 km
+SAO_PAULO = {"lat": -23.5614, "lng": -46.6559}  # ~360 km
+
+
+def next_weekday(weekday: int, weeks_ahead: int = 1) -> date:
+    """Próxima data com o dia da semana (0=seg ... 5=sáb), pelo menos amanhã."""
+    today = date.today()
+    days = (weekday - today.weekday()) % 7 or 7
+    return today + timedelta(days=days + 7 * (weeks_ahead - 1))
+
+
+async def register(client: AsyncClient, email: str, role: str) -> dict:
+    r = await client.post(
+        "/api/v1/auth/register", json={"email": email, "password": "senha-forte-123", "role": role}
+    )
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+def auth(tokens: dict) -> dict:
+    return {"Authorization": f"Bearer {tokens['access_token']}"}
+
+
+@pytest.fixture
+async def athlete(client) -> dict:
+    return await register(client, "atleta@example.com", "athlete")
+
+
+@pytest.fixture
+async def gym_owner(client) -> dict:
+    return await register(client, "academia@example.com", "gym")
+
+
+async def create_gym(
+    client, owner, *, name="Academia Copacabana", location=None, modality_ids=None
+):
+    r = await client.post(
+        "/api/v1/gyms",
+        headers=auth(owner),
+        json={
+            "name": name,
+            "street": "Rua Barata Ribeiro",
+            "number": "100",
+            "neighborhood": "Copacabana",
+            "city": "Rio de Janeiro",
+            "state": "rj",
+            "location": location or COPACABANA,
+            "modality_ids": modality_ids or [1, 5],
+            "house_rules": "Proibido treinar sem protetor bucal.",
+        },
+    )
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+async def create_event(client, owner, gym_id, **overrides):
+    payload = {
+        "title": "Open Mat de Jiu-Jitsu",
+        "training_type": "open_mat",
+        "modality_ids": [1],
+        "start_date": next_weekday(5).isoformat(),
+        "start_time": "15:00",
+        "duration_minutes": 120,
+        "publish": True,
+    }
+    payload.update(overrides)
+    r = await client.post(f"/api/v1/gyms/{gym_id}/events", headers=auth(owner), json=payload)
+    assert r.status_code == 201, r.text
+    return r.json()

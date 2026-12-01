@@ -1,0 +1,36 @@
+"""Importa todos os models para que o Alembic enxergue o metadata completo."""
+
+from app.models.athlete import AthleteModality, AthleteProfile
+from app.models.attendance import Attendance
+from app.models.catalog import EquipmentItem, Modality, ModalityRank
+from app.models.event import Event, EventEquipment, EventOccurrence, event_modalities
+from app.models.gym import FavoriteGym, Gym, gym_modalities
+from app.models.media import GalleryPhoto, MediaAsset
+from app.models.moderation import ContentReport, UserBlock
+from app.models.notification import Notification, NotificationArea
+from app.models.user import PushDevice, RefreshToken, User
+
+__all__ = [
+    "AthleteModality",
+    "AthleteProfile",
+    "Attendance",
+    "ContentReport",
+    "EquipmentItem",
+    "Event",
+    "EventEquipment",
+    "EventOccurrence",
+    "FavoriteGym",
+    "GalleryPhoto",
+    "Gym",
+    "MediaAsset",
+    "Modality",
+    "ModalityRank",
+    "Notification",
+    "NotificationArea",
+    "PushDevice",
+    "RefreshToken",
+    "User",
+    "UserBlock",
+    "event_modalities",
+    "gym_modalities",
+]
