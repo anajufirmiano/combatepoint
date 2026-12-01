@@ -1,8 +1,13 @@
+from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from app.models import EventOccurrence
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models import Attendance, Event, EventOccurrence, Gym, User
+from app.models.enums import AttendanceStatus, EventStatus
 from app.schemas.catalog import ModalityBrief
-from app.schemas.event import MapPin, OccurrenceDetailOut, OccurrenceOut
+from app.schemas.event import GymAgendaItem, MapPin, OccurrenceDetailOut, OccurrenceOut
 from app.services.events import equipment_out
 from app.services.geo import to_latlng
 from app.services.gyms import full_address, gym_brief
@@ -62,3 +67,37 @@ def group_pins(rows: list[tuple[EventOccurrence, float | None]]) -> list[MapPin]
         else:
             pin.occurrences_count += 1
     return list(pins.values())
+
+
+async def gym_agenda(db: AsyncSession, owner: User, days: int) -> list[GymAgendaItem]:
+    """Próximas datas (inclusive canceladas) das academias do usuário, com pendências."""
+    now = datetime.now(UTC)
+    occs = list(
+        await db.scalars(
+            select(EventOccurrence)
+            .join(EventOccurrence.event)
+            .join(Gym, Gym.id == Event.gym_id)
+            .where(
+                Gym.owner_user_id == owner.id,
+                Event.status == EventStatus.PUBLISHED,
+                EventOccurrence.ends_at > now,
+                EventOccurrence.starts_at < now + timedelta(days=days),
+            )
+            .order_by(EventOccurrence.starts_at)
+        )
+    )
+    pending: dict = {}
+    if occs:
+        rows = await db.execute(
+            select(Attendance.occurrence_id, func.count())
+            .where(
+                Attendance.occurrence_id.in_([o.id for o in occs]),
+                Attendance.status == AttendanceStatus.PENDING,
+            )
+            .group_by(Attendance.occurrence_id)
+        )
+        pending = dict(rows.all())
+    return [
+        GymAgendaItem(**occurrence_out(o).model_dump(), pending_count=pending.get(o.id, 0))
+        for o in occs
+    ]

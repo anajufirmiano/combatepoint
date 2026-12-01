@@ -124,6 +124,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/gym-agenda": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Gym Agenda
+         * @description Painel da academia: próximas datas com confirmados e pedidos pendentes.
+         */
+        get: operations["my_gym_agenda_api_v1_me_gym_agenda_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/catalog/modalities": {
         parameters: {
             query?: never;
@@ -1241,6 +1261,64 @@ export interface components {
             favorited_at: string;
             next_occurrence?: components["schemas"]["OccurrenceOut"] | null;
         };
+        /**
+         * GymAgendaItem
+         * @description Data da agenda vista pela própria academia, com os pedidos aguardando decisão.
+         */
+        GymAgendaItem: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Event Id
+             * Format: uuid
+             */
+            event_id: string;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            status: components["schemas"]["OccurrenceStatus"];
+            /** Is Exception */
+            is_exception: boolean;
+            /** Cancel Reason */
+            cancel_reason: string | null;
+            /** Confirmed Count */
+            confirmed_count: number;
+            /** Title */
+            title: string;
+            training_type: components["schemas"]["TrainingType"];
+            level: components["schemas"]["SkillLevel"];
+            access_mode: components["schemas"]["AccessMode"];
+            price_type: components["schemas"]["PriceType"];
+            /** Price Cents */
+            price_cents: number | null;
+            /** Capacity */
+            capacity: number | null;
+            /** Is Recurring */
+            is_recurring: boolean;
+            /** Modalities */
+            modalities: components["schemas"]["ModalityBrief"][];
+            gym: components["schemas"]["GymBrief"];
+            location: components["schemas"]["LatLng"];
+            /** Timezone */
+            timezone: string;
+            /** Distance M */
+            distance_m?: number | null;
+            /**
+             * Pending Count
+             * @default 0
+             */
+            pending_count: number;
+        };
         /** GymBrief */
         GymBrief: {
             /**
@@ -2271,6 +2349,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GymOut"][];
+                };
+            };
+        };
+    };
+    my_gym_agenda_api_v1_me_gym_agenda_get: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GymAgendaItem"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

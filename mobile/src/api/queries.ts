@@ -188,3 +188,147 @@ export function useToggleFavorite(gymId: string) {
     onSuccess: () => qc.invalidateQueries({ queryKey: keys.favorites }),
   });
 }
+
+// ---------------------------------------------------------------- academia (Fase 4A)
+
+export const gymKeys = {
+  agenda: ['me', 'gym-agenda'] as const,
+  event: (id: string) => ['events', id] as const,
+  checkinCode: (occurrenceId: string) => ['occurrences', occurrenceId, 'checkin-code'] as const,
+};
+
+export function useEquipment() {
+  return useQuery({
+    queryKey: keys.equipment,
+    queryFn: () => unwrap(api.GET('/api/v1/catalog/equipment')),
+    staleTime: Infinity,
+  });
+}
+
+export function useGymAgenda(enabled = true) {
+  return useQuery({
+    queryKey: gymKeys.agenda,
+    queryFn: () => unwrap(api.GET('/api/v1/me/gym-agenda', { params: { query: { days: 30 } } })),
+    enabled,
+  });
+}
+
+export function useEvent(id: string | undefined) {
+  return useQuery({
+    queryKey: gymKeys.event(id ?? ''),
+    queryFn: () => unwrap(api.GET('/api/v1/events/{event_id}', { params: { path: { event_id: id! } } })),
+    enabled: !!id,
+  });
+}
+
+export function useCheckinCode(occurrenceId: string) {
+  return useQuery({
+    queryKey: gymKeys.checkinCode(occurrenceId),
+    queryFn: () =>
+      unwrap(
+        api.GET('/api/v1/occurrences/{occurrence_id}/checkin-code', {
+          params: { path: { occurrence_id: occurrenceId } },
+        }),
+      ),
+  });
+}
+
+/** Tudo que a academia vê sobre seus treinos: recarregado após qualquer gestão. */
+function useInvalidateGym() {
+  const qc = useQueryClient();
+  return () =>
+    Promise.all([
+      qc.invalidateQueries({ queryKey: gymKeys.agenda }),
+      qc.invalidateQueries({ queryKey: ['gyms'] }),
+      qc.invalidateQueries({ queryKey: ['events'] }),
+      qc.invalidateQueries({ queryKey: ['occurrences'] }),
+    ]);
+}
+
+export function useCreateEvent(gymId: string | undefined) {
+  const invalidate = useInvalidateGym();
+  return useMutation({
+    mutationFn: (body: import('./types').EventCreate) =>
+      unwrap(api.POST('/api/v1/gyms/{gym_id}/events', { params: { path: { gym_id: gymId! } }, body })),
+    onSuccess: invalidate,
+  });
+}
+
+export function useUpdateEvent(eventId: string) {
+  const invalidate = useInvalidateGym();
+  return useMutation({
+    mutationFn: (body: import('./types').EventUpdate) =>
+      unwrap(api.PATCH('/api/v1/events/{event_id}', { params: { path: { event_id: eventId } }, body })),
+    onSuccess: invalidate,
+  });
+}
+
+export function useEventAction(eventId: string) {
+  const invalidate = useInvalidateGym();
+  return useMutation({
+    mutationFn: (action: 'publish' | 'cancel') => {
+      const opts = { params: { path: { event_id: eventId } } };
+      return unwrap(
+        action === 'publish'
+          ? api.POST('/api/v1/events/{event_id}/publish', opts)
+          : api.POST('/api/v1/events/{event_id}/cancel', opts),
+      );
+    },
+    onSuccess: invalidate,
+  });
+}
+
+export function useCancelOccurrence(occurrenceId: string) {
+  const invalidate = useInvalidateGym();
+  return useMutation({
+    mutationFn: (reason: string | null) =>
+      unwrap(
+        api.POST('/api/v1/occurrences/{occurrence_id}/cancel', {
+          params: { path: { occurrence_id: occurrenceId } },
+          body: { reason },
+        }),
+      ),
+    onSuccess: invalidate,
+  });
+}
+
+export type AttendeeAction = 'approve' | 'reject' | 'remove' | 'check-in';
+
+export function useAttendeeAction() {
+  const invalidate = useInvalidateGym();
+  return useMutation({
+    mutationFn: ({ attendanceId, action, reason }: { attendanceId: string; action: AttendeeAction; reason?: string | null }) => {
+      const params = { path: { attendance_id: attendanceId } };
+      switch (action) {
+        case 'approve':
+          return unwrap(api.POST('/api/v1/attendances/{attendance_id}/approve', { params }));
+        case 'reject':
+          return unwrap(api.POST('/api/v1/attendances/{attendance_id}/reject', { params, body: { reason: reason ?? null } }));
+        case 'remove':
+          return unwrap(api.POST('/api/v1/attendances/{attendance_id}/remove', { params, body: { reason: reason ?? null } }));
+        case 'check-in':
+          return unwrap(api.POST('/api/v1/attendances/{attendance_id}/check-in', { params }));
+      }
+    },
+    onSuccess: invalidate,
+  });
+}
+
+/** Check-in do atleta lendo o QR da academia (o backend confere código e distância). */
+export function useQrCheckIn(occurrenceId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { code: string; location: LatLng | null }) =>
+      unwrap(
+        api.POST('/api/v1/occurrences/{occurrence_id}/check-in', {
+          params: { path: { occurrence_id: occurrenceId } },
+          body: { method: 'qr_code', code: body.code, location: body.location },
+        }),
+      ),
+    onSuccess: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: ['me', 'attendances'] }),
+        qc.invalidateQueries({ queryKey: keys.occurrence(occurrenceId) }),
+      ]),
+  });
+}

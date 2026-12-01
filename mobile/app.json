@@ -45,6 +45,13 @@
         {
           "locationWhenInUsePermission": "Usamos sua localização para mostrar treinos livres perto de você."
         }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Usamos a câmera para ler o QR code de check-in do treino.",
+          "recordAudioAndroid": false
+        }
       ]
     ],
     "experiments": {

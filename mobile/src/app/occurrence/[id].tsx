@@ -16,6 +16,7 @@ import {
   useAttendees,
   useCancelAttendance,
   useMyAttendances,
+  useMyGyms,
   useOccurrence,
 } from '@/api/queries';
 import type { Attendee, OccurrenceDetail } from '@/api/types';
@@ -23,6 +24,7 @@ import { Icon } from '@/components/icon';
 import { AccessTags, ModalityTag, StatusTag, TodayTag } from '@/components/tags';
 import { Badge, Button, Card, ErrorState, Loading, SectionTitle } from '@/components/ui';
 import { formatDayLabel, formatLongDate, formatTimeRange } from '@/lib/dates';
+import { checkinWindowOpen } from '@/lib/checkin';
 import { openDirections } from '@/lib/directions';
 import {
   ATTENDANCE_LABEL,
@@ -93,6 +95,7 @@ function Detail({ o }: { o: OccurrenceDetail }) {
           <Button title="Abrir rota" variant="secondary" onPress={() => openDirections(o.location)} />
         </Card>
 
+        <OwnerBox o={o} />
         <AttendanceBox o={o} />
 
         {o.description ? (
@@ -125,6 +128,17 @@ function Detail({ o }: { o: OccurrenceDetail }) {
         <Attendees occurrenceId={o.id} />
       </ScrollView>
     </>
+  );
+}
+
+/** Para a academia dona do treino: atalho para a gestão. */
+function OwnerBox({ o }: { o: OccurrenceDetail }) {
+  const router = useRouter();
+  const isGym = useSession((s) => s.user?.role === 'gym');
+  const gyms = useMyGyms(isGym);
+  if (!gyms.data?.some((g) => g.id === o.gym.id)) return null;
+  return (
+    <Button title="Gerenciar treino" onPress={() => router.push({ pathname: '/manage/[id]', params: { id: o.id } })} />
   );
 }
 
@@ -176,6 +190,10 @@ function AttendanceBox({ o }: { o: OccurrenceDetail }) {
       ) : null}
       {my?.status === 'rejected' && my.rejection_reason ? (
         <Text style={font.caption}>Motivo: {my.rejection_reason}</Text>
+      ) : null}
+
+      {my?.status === 'confirmed' && !my.checked_in_at && o.status === 'scheduled' && checkinWindowOpen(o.starts_at, o.ends_at, openedAt) ? (
+        <Button title="Fazer check-in" onPress={() => router.push({ pathname: '/scan/[id]', params: { id: o.id } })} />
       ) : null}
 
       {o.status !== 'scheduled' ? (

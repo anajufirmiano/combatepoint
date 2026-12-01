@@ -1,10 +1,11 @@
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Query, status
 
 from app.core.deps import DB, AthleteUser, CurrentUser, GymUser
 from app.schemas.athlete import AthleteProfileIn, AthleteProfileOut
 from app.schemas.auth import UserOut
+from app.schemas.event import GymAgendaItem
 from app.schemas.gym import GymOut
-from app.services import athletes, auth, gyms
+from app.services import athletes, auth, gyms, occurrences
 
 router = APIRouter(prefix="/me", tags=["me"])
 
@@ -31,3 +32,9 @@ async def put_my_athlete_profile(data: AthleteProfileIn, user: AthleteUser, db: 
 @router.get("/gyms", response_model=list[GymOut])
 async def my_gyms(user: GymUser, db: DB):
     return [gyms.gym_out(g) for g in await gyms.list_owned(db, user)]
+
+
+@router.get("/gym-agenda", response_model=list[GymAgendaItem])
+async def my_gym_agenda(user: GymUser, db: DB, days: int = Query(14, ge=1, le=60)):
+    """Painel da academia: próximas datas com confirmados e pedidos pendentes."""
+    return await occurrences.gym_agenda(db, user, days)

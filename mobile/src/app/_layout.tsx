@@ -90,6 +90,11 @@ export default function RootLayout() {
               name="filters"
               options={{ presentation: 'modal', title: 'Filtros' }}
             />
+            <Stack.Screen name="event/new" options={{ presentation: 'modal', title: 'Criar treino' }} />
+            <Stack.Screen name="event/[id]" options={{ presentation: 'modal', title: 'Editar treino' }} />
+            <Stack.Screen name="manage/[id]" options={{ title: 'Gerenciar treino' }} />
+            <Stack.Screen name="checkin/[id]" options={{ presentation: 'modal', title: 'Check-in' }} />
+            <Stack.Screen name="scan/[id]" options={{ presentation: 'modal', title: 'Fazer check-in' }} />
             <Stack.Screen
               name="attend/[id]"
               options={{ presentation: 'modal', title: 'Confirmar presença' }}
