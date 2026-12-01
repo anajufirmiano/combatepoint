@@ -1,4 +1,6 @@
-# CombatSpot
+# CombatePoint
+
+> Nome oficial: **CombatePoint**, com o **E** de "combate" (destacado em laranja no logo). As pastas e identificadores internos (`combatspot`, `app.combatspot`) continuam com o nome antigo para não quebrar o Git nem a sessão de quem já instalou.
 
 App **mobile** (Android e iOS) para encontrar e divulgar treinos livres de luta: Open Mat,
 Sparring Aberto, Randori/Interclubes e Treino Conjunto, em Jiu-Jitsu, Luta-Livre Esportiva,
@@ -6,8 +8,8 @@ Judô, Muay Thai, Boxe, Taekwondo, Wrestling e MMA. Não há versão web.
 
 ```
 combatspot/
-├── backend/   # FastAPI + SQLAlchemy 2 (async) + GeoAlchemy2 + PostgreSQL/PostGIS   ← Fase 1
-└── mobile/    # Expo + TypeScript + Expo Router                                      ← fases seguintes
+├── backend/   # FastAPI + SQLAlchemy 2 (async) + GeoAlchemy2 + PostgreSQL/PostGIS
+└── mobile/    # Expo + TypeScript + Expo Router (iOS e Android)   → ver mobile/README.md
 ```
 
 ## Rodando o backend
@@ -44,6 +46,17 @@ cd backend
 uv run pytest            # usa TEST_DATABASE_URL, padrão: localhost:5432/combatspot_test
 uv run ruff check . && uv run ruff format --check .
 ```
+
+## Rodando o app
+
+Veja [mobile/README.md](mobile/README.md). Resumo: suba o backend, depois
+
+```bash
+cd mobile && npm install
+EXPO_PUBLIC_API_URL=http://<IP-do-computador-na-rede>:8000 npx expo start
+```
+
+e abra com o Expo Go no celular.
 
 ## Endpoints
 

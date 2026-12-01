@@ -25,7 +25,7 @@ async def lifespan(_: FastAPI):
 app = FastAPI(
     title=settings.app_name,
     version="0.1.0",
-    description="API do app mobile CombatSpot (treinos livres de luta).",
+    description="API do app mobile CombatePoint (treinos livres de luta).",
     lifespan=lifespan,
 )
 app.include_router(api_router)
