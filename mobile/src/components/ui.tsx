@@ -10,6 +10,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 
+import { Icon, type IconName } from '@/components/icon';
 import { Text } from '@/components/text';
 import { colors, font, fonts, radius, spacing, states, tints } from '@/lib/theme';
 
@@ -244,4 +245,64 @@ const styles = StyleSheet.create({
     letterSpacing: 0.8,
   },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+});
+
+/**
+ * Seletor de duas ou mais visões da mesma tela (ex.: Atletas | Academias).
+ * Cada opção tem 44 pt de altura e divide a largura por igual.
+ */
+export function Segmented<T extends string>({
+  options,
+  value,
+  onChange,
+}: {
+  options: { value: T; label: string; icon?: IconName }[];
+  value: T;
+  onChange: (v: T) => void;
+}) {
+  return (
+    <View style={segmentStyles.segment} accessibilityRole="tablist">
+      {options.map((o) => {
+        const on = value === o.value;
+        return (
+          <Pressable
+            key={o.value}
+            accessibilityRole="tab"
+            accessibilityLabel={o.label}
+            accessibilityState={{ selected: on }}
+            onPress={() => onChange(o.value)}
+            style={[segmentStyles.segmentItem, on && segmentStyles.segmentOn]}>
+            {o.icon ? <Icon name={o.icon} size={16} color={on ? colors.onPrimary : colors.textSecondary} /> : null}
+            <Text style={[segmentStyles.segmentText, on && { color: colors.onPrimary }]} numberOfLines={1}>
+              {o.label}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+const segmentStyles = StyleSheet.create({
+  segment: {
+    flexDirection: 'row',
+    padding: 4,
+    gap: 4,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  segmentItem: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    minHeight: 44,
+    paddingHorizontal: spacing.sm,
+    borderRadius: radius.sm,
+  },
+  segmentOn: { backgroundColor: colors.primary },
+  segmentText: { fontFamily: fonts.displaySemi, fontSize: 14, color: colors.textSecondary },
 });

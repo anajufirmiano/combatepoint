@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
+import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 
 import { errorMessage } from '@/api/client';
 import { useAthleteRanking, useGymRanking } from '@/api/queries';
@@ -7,7 +7,7 @@ import type { AthleteRankingEntry, GymRankingEntry, RankingPeriod } from '@/api/
 import { Icon } from '@/components/icon';
 import { TabScreen } from '@/components/screen';
 import { Text } from '@/components/text';
-import { Chip, EmptyState, ErrorState, Loading } from '@/components/ui';
+import { Chip, EmptyState, ErrorState, Loading, Segmented } from '@/components/ui';
 import { formatPlace } from '@/lib/format';
 import { colors, fonts, radius, spacing, TAB_BAR_CLEARANCE, tints } from '@/lib/theme';
 
@@ -72,24 +72,14 @@ export default function Ranking() {
   return (
     <TabScreen title="Ranking">
       <View style={styles.controls}>
-        <View style={styles.segment} accessibilityRole="tablist">
-          {(['athletes', 'gyms'] as const).map((k) => {
-            const on = kind === k;
-            return (
-              <Pressable
-                key={k}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: on }}
-                onPress={() => setKind(k)}
-                style={[styles.segmentItem, on && styles.segmentOn]}>
-                <Icon name={k === 'athletes' ? 'fight' : 'gym'} size={16} color={on ? colors.onPrimary : colors.textSecondary} />
-                <Text style={[styles.segmentText, on && { color: colors.onPrimary }]}>
-                  {k === 'athletes' ? 'Atletas' : 'Academias'}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
+        <Segmented
+          value={kind}
+          onChange={setKind}
+          options={[
+            { value: 'athletes', label: 'Atletas', icon: 'fight' },
+            { value: 'gyms', label: 'Academias', icon: 'gym' },
+          ]}
+        />
         <View style={styles.chips}>
           <Chip label="Mês atual" selected={period === 'month'} onPress={() => setPeriod('month')} />
           <Chip label="Geral" selected={period === 'all'} onPress={() => setPeriod('all')} />
@@ -183,26 +173,6 @@ function RankRow({ row, first, last, isMe }: { row: Row; first: boolean; last: b
 
 const styles = StyleSheet.create({
   controls: { paddingHorizontal: spacing.lg, gap: spacing.md, paddingBottom: spacing.md },
-  segment: {
-    flexDirection: 'row',
-    padding: 4,
-    gap: 4,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  segmentItem: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    minHeight: 40,
-    borderRadius: radius.sm,
-  },
-  segmentOn: { backgroundColor: colors.primary },
-  segmentText: { fontFamily: fonts.displaySemi, fontSize: 14, color: colors.textSecondary },
   chips: { flexDirection: 'row', gap: spacing.sm },
   list: { paddingHorizontal: spacing.lg, paddingBottom: TAB_BAR_CLEARANCE, flexGrow: 1 },
   separator: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border },

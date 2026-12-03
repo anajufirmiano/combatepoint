@@ -15,7 +15,8 @@ import { type SearchQuery, useMyGyms, useOccurrenceSearch } from '@/api/queries'
 import { Icon } from '@/components/icon';
 import { OccurrenceCard } from '@/components/occurrence-card';
 import { TabScreen } from '@/components/screen';
-import { Chip, EmptyState, ErrorState, Loading } from '@/components/ui';
+import { MyTrainings } from '@/components/my-trainings';
+import { Chip, EmptyState, ErrorState, Loading, Segmented } from '@/components/ui';
 import { groupByAgendaSection } from '@/lib/dates';
 import { AGENDA_RANGE_LABEL as RANGE_LABEL, type AgendaRange as Range, DEVICE_TZ, agendaRange } from '@/lib/map';
 import { colors, spacing, TAB_BAR_CLEARANCE } from '@/lib/theme';
@@ -23,8 +24,46 @@ import { useCurrentLocation } from '@/hooks/use-location';
 import { activeFilterCount, filtersToQuery, useFilters } from '@/stores/filters';
 import { useSession } from '@/stores/session';
 
+type View_ = 'open' | 'mine';
+
+/**
+ * Atleta: "Treinos abertos" (busca ao redor) e "Meus treinos" na mesma aba,
+ * para a barra inferior ficar com 5 abas. Academia: agenda própria.
+ */
 export default function AgendaScreen() {
   const isGym = useSession((s) => s.user?.role === 'gym');
+  const [view, setView] = useState<View_>('open');
+  if (isGym) return <OpenTrainings isGym />;
+  return (
+    <TabScreen title="Agenda" right={view === 'open' ? <FilterButton /> : undefined}>
+      <View style={styles.segment}>
+        <Segmented
+          value={view}
+          onChange={setView}
+          options={[
+            { value: 'open', label: 'Treinos abertos', icon: 'calendar' },
+            { value: 'mine', label: 'Meus treinos', icon: 'fight' },
+          ]}
+        />
+      </View>
+      {view === 'open' ? <OpenTrainings isGym={false} embedded /> : <MyTrainings />}
+    </TabScreen>
+  );
+}
+
+function FilterButton() {
+  const count = activeFilterCount(useFilters());
+  return (
+    <Link href="/filters" asChild>
+      <Pressable accessibilityRole="button" accessibilityLabel="Filtros" style={styles.filter}>
+        <Icon name="filter" color={count ? colors.primary : colors.textPrimary} />
+        {count ? <Text style={styles.count}>{count}</Text> : null}
+      </Pressable>
+    </Link>
+  );
+}
+
+function OpenTrainings({ isGym, embedded }: { isGym: boolean; embedded?: boolean }) {
   const myGyms = useMyGyms(isGym);
   const { location, ready } = useCurrentLocation();
   const filters = useFilters();
@@ -40,21 +79,9 @@ export default function AgendaScreen() {
 
   const search = useOccurrenceSearch(query, isGym ? !!gymId : ready);
   const sections = useMemo(() => groupByAgendaSection(search.data ?? []), [search.data]);
-  const count = activeFilterCount(filters);
 
-  return (
-    <TabScreen
-      title={isGym ? 'Agenda da academia' : 'Agenda'}
-      right={
-        isGym ? null : (
-          <Link href="/filters" asChild>
-            <Pressable accessibilityRole="button" accessibilityLabel="Filtros" style={styles.filter}>
-              <Icon name="filter" color={count ? colors.primary : colors.textPrimary} />
-              {count ? <Text style={styles.count}>{count}</Text> : null}
-            </Pressable>
-          </Link>
-        )
-      }>
+  const body = (
+    <>
       <View style={styles.ranges}>
         {(Object.keys(RANGE_LABEL) as Range[]).map((r) => (
           <Chip key={r} label={RANGE_LABEL[r]} selected={range === r} onPress={() => setRange(r)} />
@@ -88,11 +115,14 @@ export default function AgendaScreen() {
           }
         />
       )}
-    </TabScreen>
+    </>
   );
+  if (embedded) return body;
+  return <TabScreen title="Agenda da academia">{body}</TabScreen>;
 }
 
 const styles = StyleSheet.create({
+  segment: { paddingHorizontal: spacing.lg, paddingBottom: spacing.md },
   filter: { flexDirection: 'row', alignItems: 'center', gap: 4, padding: spacing.xs },
   count: { color: colors.primary, fontWeight: '700' },
   ranges: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingBottom: spacing.md },

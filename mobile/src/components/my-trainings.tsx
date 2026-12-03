@@ -4,17 +4,17 @@ import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import { errorMessage } from '@/api/client';
 import { useMyAttendances } from '@/api/queries';
 import { OccurrenceCard } from '@/components/occurrence-card';
-import { TabScreen } from '@/components/screen';
 import { Chip, EmptyState, ErrorState, Loading } from '@/components/ui';
 import { ATTENDANCE_LABEL } from '@/lib/format';
 import { colors, spacing, TAB_BAR_CLEARANCE } from '@/lib/theme';
 
-export default function MyTrainings() {
+/** Meus treinos (próximos e anteriores). Fica dentro da aba Agenda do atleta. */
+export function MyTrainings() {
   const [scope, setScope] = useState<'upcoming' | 'past'>('upcoming');
   const list = useMyAttendances(scope);
 
   return (
-    <TabScreen title="Meus treinos">
+    <>
       <View style={styles.tabs}>
         <Chip label="Próximos" selected={scope === 'upcoming'} onPress={() => setScope('upcoming')} />
         <Chip label="Anteriores" selected={scope === 'past'} onPress={() => setScope('past')} />
@@ -48,7 +48,7 @@ export default function MyTrainings() {
           }
         />
       )}
-    </TabScreen>
+    </>
   );
 }
 

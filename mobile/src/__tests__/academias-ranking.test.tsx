@@ -2,23 +2,28 @@ import { fireEvent, render, screen, within } from '@testing-library/react-native
 import { Linking } from 'react-native';
 
 import Academias from '@/app/(tabs)/academias';
+import Agenda from '@/app/(tabs)/agenda';
+import Profile from '@/app/(tabs)/profile';
 import Ranking from '@/app/(tabs)/ranking';
 import Settings from '@/app/settings/index';
 import { formatPlace, instagramUrl } from '@/lib/format';
 
+const mockPush = jest.fn();
 jest.mock('expo-router', () => {
   const { forwardRef, cloneElement } = jest.requireActual('react');
   return {
     Link: forwardRef(({ children }: { children: React.ReactElement }, _ref: unknown) => cloneElement(children)),
-    router: { push: jest.fn(), back: jest.fn() },
+    router: { push: (...a: unknown[]) => mockPush(...a), back: jest.fn() },
+    useRouter: () => ({ push: (...a: unknown[]) => mockPush(...a) }),
   };
 });
 jest.mock('@/components/screen', () => {
   const { View, Text } = jest.requireActual('react-native');
   return {
-    TabScreen: ({ title, children }: { title: string; children: React.ReactNode }) => (
+    TabScreen: ({ title, right, children }: { title: string; right?: React.ReactNode; children: React.ReactNode }) => (
       <View>
         <Text>{title}</Text>
+        {right}
         {children}
       </View>
     ),
@@ -93,6 +98,7 @@ const gymRanking = {
 };
 const mockAthleteRanking = jest.fn();
 const mockGymRanking = jest.fn();
+const mockAttendances = jest.fn();
 const result = (data: unknown) => ({ data, isPending: false, isError: false, isRefetching: false, refetch: jest.fn() });
 jest.mock('@/api/queries', () => ({
   useGymDirectory: (q: unknown, enabled: boolean) => {
@@ -102,6 +108,14 @@ jest.mock('@/api/queries', () => ({
   useAthleteRanking: (period: string, enabled: boolean) => {
     mockAthleteRanking(period, enabled);
     return result(athleteRanking);
+  },
+  useUnreadCount: () => ({ data: 0 }),
+  useAthleteProfile: () => result(null),
+  useMyGyms: () => result([]),
+  useOccurrenceSearch: () => result([]),
+  useMyAttendances: (scope: string) => {
+    mockAttendances(scope);
+    return result([]);
   },
   useGymRanking: (period: string, enabled: boolean) => {
     mockGymRanking(period, enabled);
@@ -185,6 +199,9 @@ describe('configurações', () => {
     expect(screen.getByRole('button', { name: 'Academia que frequenta' })).toBeTruthy();
     expect(screen.getByText('Leão BJJ')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Sair da conta' })).toBeTruthy();
+    // a ação principal do cartão é um botão de largura total, não uma linha colada na borda
+    await fireEvent.press(screen.getByRole('button', { name: 'Editar perfil' }));
+    expect(mockPush).toHaveBeenCalledWith('/settings/profile');
   });
 
   it('academia vê o cartão Academia sem áreas de alerta', async () => {
@@ -192,6 +209,23 @@ describe('configurações', () => {
     await render(<Settings />);
     expect(screen.getByRole('header', { name: 'Academia' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Áreas de alerta' })).toBeNull();
+  });
+});
+
+describe('navegação com 5 abas', () => {
+  it('Perfil abre as Configurações pela engrenagem do cabeçalho', async () => {
+    await render(<Profile />);
+    expect(screen.queryByText('Configurações')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Configurações' }));
+    expect(mockPush).toHaveBeenCalledWith('/settings');
+  });
+
+  it('Agenda do atleta tem Treinos abertos e Meus treinos', async () => {
+    await render(<Agenda />);
+    expect(screen.getByRole('tab', { name: 'Treinos abertos', selected: true })).toBeTruthy();
+    await fireEvent.press(screen.getByRole('tab', { name: 'Meus treinos' }));
+    expect(mockAttendances).toHaveBeenLastCalledWith('upcoming');
+    expect(screen.getByRole('button', { name: 'Próximos' })).toBeTruthy();
   });
 });
 

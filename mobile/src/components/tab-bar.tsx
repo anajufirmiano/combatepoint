@@ -18,11 +18,9 @@ export function FloatingTabBar({
   insets,
   tabs,
 }: BottomTabBarProps & { tabs: TabSpec[] }) {
-  // Com 6 abas o dock fica mais justo para caber em telas de 360 dp.
-  const compact = tabs.length > 5;
   return (
     <View pointerEvents="box-none" style={[styles.wrap, { bottom: Math.max(insets.bottom, spacing.md) }]}>
-      <View style={[styles.dock, compact && styles.dockCompact]} accessibilityRole="tablist">
+      <View style={styles.dock} accessibilityRole="tablist">
         {tabs.map((tab) => {
           const route = state.routes.find((r) => r.name === tab.name);
           if (!route) return null;
@@ -38,7 +36,7 @@ export function FloatingTabBar({
               accessibilityState={{ selected: focused }}
               accessibilityLabel={tab.label}
               onPress={onPress}
-              style={[styles.item, compact && styles.itemCompact, focused && styles.itemActive]}>
+              style={[styles.item, focused && styles.itemActive]}>
               <Icon
                 name={focused && tab.iconActive ? tab.iconActive : tab.icon}
                 size={20}
@@ -85,8 +83,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     justifyContent: 'center',
   },
-  dockCompact: { gap: 2, padding: 4 },
-  itemCompact: { minWidth: 42, paddingHorizontal: 11 },
   itemActive: { backgroundColor: tints.primary, borderWidth: 1, borderColor: colors.primary },
   label: { fontFamily: fonts.displaySemi, fontSize: 13, color: colors.primary, letterSpacing: 0.2 },
 });
