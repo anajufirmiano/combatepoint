@@ -40,6 +40,7 @@ async def upsert_profile(db: AsyncSession, user: User, data: AthleteProfileIn) -
     profile.home_location = to_wkt_point(data.home_location) if data.home_location else None
     profile.approx_weight_kg = data.approx_weight_kg
     profile.bio = data.bio
+    profile.experience_level = data.experience_level
     profile.avatar_id = data.avatar_id
     profile.modalities = [
         AthleteModality(
@@ -65,6 +66,7 @@ def profile_out(profile: AthleteProfile, viewer: User) -> AthleteProfileOut:
         home_location=to_latlng(profile.home_location) if viewer.id == profile.user_id else None,
         approx_weight_kg=profile.approx_weight_kg if can_see_weight else None,
         bio=profile.bio,
+        experience_level=profile.experience_level,
         modalities=[
             AthleteModalityOut(
                 modality=ModalityBrief.model_validate(m.modality),

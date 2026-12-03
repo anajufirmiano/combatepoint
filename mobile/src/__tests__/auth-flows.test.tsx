@@ -166,6 +166,20 @@ describe('cadastro', () => {
     });
   });
 
+  it('atleta escolhe a faixa no cadastro e ela segue para o perfil', async () => {
+    const { signupDraft } = jest.requireActual('@/lib/signup-draft');
+    mockPost.mockResolvedValue({ data: AUTH });
+    await render(<Register />);
+    await fireEvent.changeText(screen.getByLabelText('Nome completo'), 'Ana Júlia');
+    await fireEvent.press(screen.getByRole('button', { name: 'Faixa azul' }));
+    expect(screen.getByLabelText('Faixa / nível de experiência (opcional)').props.value).toBe('Faixa azul');
+    await fillAccess();
+    await fireEvent.press(screen.getByRole('button', { name: 'Criar conta' }));
+    await waitFor(() => expect(mockSignIn).toHaveBeenCalledWith(AUTH));
+    expect(signupDraft.takeExperienceLevel()).toBe('Faixa azul');
+    expect(signupDraft.peekExperienceLevel()).toBe('');
+  });
+
   it('academia troca "Nome completo" por "Nome da Academia" e envia endereço, modalidades e Instagram', async () => {
     mockPost.mockResolvedValue({ data: { ...AUTH, user: { ...AUTH.user, role: 'gym' } } });
     await render(<Register />);
@@ -179,6 +193,12 @@ describe('cadastro', () => {
     await fireEvent.changeText(screen.getByLabelText('UF'), 'rj');
     await fireEvent.press(screen.getByRole('button', { name: 'Jiu-Jitsu' }));
     await fireEvent.changeText(screen.getByLabelText('Instagram da academia'), '@leao.bjj');
+    await fireEvent.changeText(screen.getByLabelText('Professor(a) responsável'), 'Prof. Léo');
+    await fireEvent.changeText(screen.getByLabelText('WhatsApp de contato (opcional)'), '21 99999-0000');
+    await fireEvent.press(screen.getByRole('button', { name: 'No-Gi' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Taxa de visitante' }));
+    // Gratuito e Taxa de visitante se excluem
+    await fireEvent.press(screen.getByRole('button', { name: 'Gratuito' }));
     await fillAccess();
     await fireEvent.press(screen.getByRole('button', { name: 'Criar conta' }));
     await waitFor(() => expect(mockSignIn).toHaveBeenCalled());
@@ -197,6 +217,9 @@ describe('cadastro', () => {
           location: { lat: -22.74, lng: -42.86 },
           modality_ids: [1],
           instagram: 'leao.bjj',
+          whatsapp: '21 99999-0000',
+          head_instructor: 'Prof. Léo',
+          open_mat_tags: ['no_gi', 'free'],
         },
       },
     });

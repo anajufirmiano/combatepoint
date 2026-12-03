@@ -4150,6 +4150,18 @@
             ],
             "title": "Bio"
           },
+          "experience_level": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 60
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Experience Level"
+          },
           "avatar_id": {
             "anyOf": [
               {
@@ -4265,6 +4277,17 @@
               }
             ],
             "title": "Bio"
+          },
+          "experience_level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Experience Level"
           },
           "modalities": {
             "items": {
@@ -4525,6 +4548,17 @@
               }
             ],
             "title": "Avatar Url"
+          },
+          "experience_level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Experience Level"
           },
           "modalities": {
             "items": {
@@ -5683,6 +5717,11 @@
               }
             ],
             "title": "Cover Url"
+          },
+          "is_verified": {
+            "type": "boolean",
+            "title": "Is Verified",
+            "default": false
           }
         },
         "type": "object",
@@ -5854,6 +5893,26 @@
             ],
             "title": "House Rules"
           },
+          "head_instructor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Head Instructor"
+          },
+          "open_mat_tags": {
+            "items": {
+              "$ref": "#/components/schemas/OpenMatTag"
+            },
+            "type": "array",
+            "maxItems": 4,
+            "title": "Open Mat Tags"
+          },
           "modality_ids": {
             "items": {
               "type": "integer"
@@ -5928,6 +5987,11 @@
             ],
             "title": "Cover Url"
           },
+          "is_verified": {
+            "type": "boolean",
+            "title": "Is Verified",
+            "default": false
+          },
           "state": {
             "type": "string",
             "title": "State"
@@ -5942,6 +6006,14 @@
               }
             ],
             "title": "Instagram"
+          },
+          "open_mat_tags": {
+            "items": {
+              "$ref": "#/components/schemas/OpenMatTag"
+            },
+            "type": "array",
+            "title": "Open Mat Tags",
+            "default": []
           },
           "modalities": {
             "items": {
@@ -6089,6 +6161,11 @@
               }
             ],
             "title": "Cover Url"
+          },
+          "is_verified": {
+            "type": "boolean",
+            "title": "Is Verified",
+            "default": false
           },
           "distance_m": {
             "type": "number",
@@ -6272,6 +6349,26 @@
               }
             ],
             "title": "House Rules"
+          },
+          "head_instructor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Head Instructor"
+          },
+          "open_mat_tags": {
+            "items": {
+              "$ref": "#/components/schemas/OpenMatTag"
+            },
+            "type": "array",
+            "maxItems": 4,
+            "title": "Open Mat Tags"
           },
           "id": {
             "type": "string",
@@ -6653,6 +6750,33 @@
               }
             ],
             "title": "House Rules"
+          },
+          "head_instructor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Head Instructor"
+          },
+          "open_mat_tags": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/OpenMatTag"
+                },
+                "type": "array",
+                "maxItems": 4
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Open Mat Tags"
           },
           "modality_ids": {
             "anyOf": [
@@ -7747,6 +7871,17 @@
           "finished"
         ],
         "title": "OccurrenceStatus"
+      },
+      "OpenMatTag": {
+        "type": "string",
+        "enum": [
+          "kimono",
+          "no_gi",
+          "free",
+          "visitor_fee"
+        ],
+        "title": "OpenMatTag",
+        "description": "Formato e taxa do open mat, em tags rápidas no perfil da academia."
       },
       "PhotoAuthor": {
         "properties": {

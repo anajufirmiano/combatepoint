@@ -147,7 +147,9 @@ function OwnerBox({ o }: { o: OccurrenceDetail }) {
   );
 }
 
-/** Fotos do treino: a academia dona posta as oficiais; atletas, depois do check-in. */
+/** Mural do treino: a academia anfitriã e atletas com check-in postam até 3 fotos cada. */
+const MURAL_PHOTOS_PER_PERSON = 3;
+
 function OccurrencePhotos({ o }: { o: OccurrenceDetail }) {
   const user = useSession((s) => s.user);
   const isGym = user?.role === 'gym';
@@ -163,9 +165,12 @@ function OccurrencePhotos({ o }: { o: OccurrenceDetail }) {
       target={{ occurrenceId: o.id }}
       ownerUserId={isOwner ? (user?.id ?? '') : ''}
       canAdd={isOwner || checkedIn}
-      title="Fotos do treino"
+      maxPerUser={MURAL_PHOTOS_PER_PERSON}
+      title="Mural do Treino"
       emptyText={
-        isOwner || checkedIn ? 'Nenhuma foto ainda. Que tal postar a primeira?' : 'Quem fizer check-in pode postar fotos deste treino.'
+        isOwner || checkedIn
+          ? 'O mural está vazio. Que tal postar a primeira foto?'
+          : 'Quem fizer check-in neste treino pode postar até 3 fotos no mural.'
       }
     />
   );

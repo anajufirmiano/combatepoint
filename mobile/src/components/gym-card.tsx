@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { GymDirectoryItem } from '@/api/types';
 import { InstagramChip } from '@/components/gym/instagram-chip';
+import { OpenMatTags, VerifiedBadge } from '@/components/gym/profile-extras';
 import { Icon } from '@/components/icon';
 import { ModalityTag } from '@/components/tags';
 import { Text } from '@/components/text';
@@ -27,16 +28,19 @@ export function GymCard({ gym }: { gym: GymDirectoryItem }) {
     <Link href={{ pathname: '/gym/[id]', params: { id: gym.id } }} asChild>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={gym.name}
+        accessibilityLabel={gym.is_verified ? `${gym.name}, academia verificada` : gym.name}
         testID={`gym-card-${gym.id}`}
         style={({ pressed }) => [styles.card, gym.open_mat_today && styles.cardToday, pressed && styles.pressed]}>
         {gym.cover_url ? <Image source={{ uri: gym.cover_url }} style={styles.cover} contentFit="cover" accessibilityIgnoresInvertColors /> : null}
         <View style={styles.content}>
           <View style={styles.top}>
             <View style={{ flex: 1, gap: 2 }}>
-              <Text style={styles.name} numberOfLines={2}>
-                {gym.name}
-              </Text>
+              <View style={styles.nameRow}>
+                <Text style={[styles.name, { flexShrink: 1 }]} numberOfLines={2}>
+                  {gym.name}
+                </Text>
+                <VerifiedBadge verified={gym.is_verified} compact />
+              </View>
               <View style={styles.placeRow}>
                 <Icon name="pin" size={14} color={colors.textSecondary} />
                 <Text style={styles.place} numberOfLines={1}>
@@ -55,6 +59,7 @@ export function GymCard({ gym }: { gym: GymDirectoryItem }) {
               ))}
             </View>
           ) : null}
+          <OpenMatTags tags={gym.open_mat_tags} />
 
           <View style={styles.footer}>
             <Text style={styles.next} numberOfLines={1}>
@@ -77,6 +82,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   cover: { height: 120, backgroundColor: colors.surfaceElevated },
   content: { gap: spacing.md, padding: spacing.lg },
   cardToday: { borderColor: colors.primary },

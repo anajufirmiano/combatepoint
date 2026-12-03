@@ -29,6 +29,8 @@ class AthleteProfile(TimestampMixin, Base):
     home_location = mapped_column(GeoPoint(), nullable=True)
     approx_weight_kg: Mapped[Decimal | None] = mapped_column(Numeric(5, 1))
     bio: Mapped[str | None] = mapped_column(Text)
+    # Faixa ou nível de experiência, em texto curto (ex.: "Faixa azul", "Iniciante")
+    experience_level: Mapped[str | None] = mapped_column(Text)
 
     user: Mapped["User"] = relationship(back_populates="athlete_profile")  # noqa: F821
     avatar: Mapped["MediaAsset | None"] = relationship(lazy="joined")  # noqa: F821

@@ -70,6 +70,15 @@ class MediaPurpose(StrEnum):
     GALLERY = "gallery"
 
 
+class OpenMatTag(StrEnum):
+    """Formato e taxa do open mat, em tags rápidas no perfil da academia."""
+
+    KIMONO = "kimono"
+    NO_GI = "no_gi"
+    FREE = "free"
+    VISITOR_FEE = "visitor_fee"
+
+
 class PhotoKind(StrEnum):
     OFFICIAL = "official"
     ATHLETE = "athlete"

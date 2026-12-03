@@ -1,7 +1,7 @@
 import uuid
 from decimal import Decimal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.schemas.catalog import ModalityBrief, RankOut
 from app.schemas.common import LatLng
@@ -20,12 +20,19 @@ class AthleteModalityIn(BaseModel):
 
 
 class AthleteProfileIn(BaseModel):
+    @field_validator("experience_level")
+    @classmethod
+    def _level(cls, v: str | None) -> str | None:
+        v = " ".join(v.split()) if v else None
+        return v or None
+
     full_name: str = Field(min_length=2, max_length=120)
     city: str | None = Field(default=None, max_length=120)
     neighborhood: str | None = Field(default=None, max_length=120)
     home_location: LatLng | None = None
     approx_weight_kg: Decimal | None = Field(default=None, ge=30, le=250, decimal_places=1)
     bio: str | None = Field(default=None, max_length=1000)
+    experience_level: str | None = Field(default=None, max_length=60)
     avatar_id: uuid.UUID | None = None
     modalities: list[AthleteModalityIn] = Field(min_length=1)
 
@@ -47,4 +54,5 @@ class AthleteProfileOut(BaseModel):
     home_location: LatLng | None
     approx_weight_kg: Decimal | None  # oculto (None) para outros atletas
     bio: str | None
+    experience_level: str | None = None
     modalities: list[AthleteModalityOut]

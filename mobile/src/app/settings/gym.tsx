@@ -8,9 +8,10 @@ import { z } from 'zod';
 
 import { errorMessage } from '@/api/client';
 import { useModalities, useMyGyms, useUpdateGym } from '@/api/queries';
-import type { Gym, LatLng, Modality } from '@/api/types';
+import type { Gym, LatLng, Modality, OpenMatTag } from '@/api/types';
 import { AvatarPicker } from '@/components/avatar-picker';
 import { CoverPicker } from '@/components/cover-picker';
+import { OpenMatTagPicker } from '@/components/gym/profile-extras';
 import { ModalityChips } from '@/components/modality-picker';
 import { Text } from '@/components/text';
 import { Button, ErrorState, Loading, SectionTitle, TextField } from '@/components/ui';
@@ -34,6 +35,7 @@ const schema = z.object({
   instagram: optional,
   website: optional,
   house_rules: z.string().trim().max(4000, 'Até 4000 caracteres').optional(),
+  head_instructor: z.string().trim().max(120, 'Até 120 caracteres').optional(),
 });
 type Values = z.infer<typeof schema>;
 const blankToNull = (v?: string) => (v && v.trim() ? v.trim() : null);
@@ -57,6 +59,7 @@ function Form({ gym, modalities }: { gym: Gym; modalities: Modality[] }) {
   const [cover, setCover] = useState<{ id: string | null | undefined; uri: string | null }>({ id: undefined, uri: gym.cover_url ?? null });
   const [pin, setPin] = useState<LatLng>(gym.location);
   const [modalityIds, setModalityIds] = useState<number[]>(gym.modalities.map((m) => m.id));
+  const [tags, setTags] = useState<OpenMatTag[]>(gym.open_mat_tags ?? []);
   const [error, setError] = useState<string | null>(null);
   const s = (v?: string | null) => v ?? '';
   const { control, handleSubmit } = useForm<Values>({
@@ -77,6 +80,7 @@ function Form({ gym, modalities }: { gym: Gym; modalities: Modality[] }) {
       instagram: gym.instagram ? `@${gym.instagram}` : '',
       website: s(gym.website),
       house_rules: s(gym.house_rules),
+      head_instructor: s(gym.head_instructor),
     },
   });
 
@@ -103,6 +107,8 @@ function Form({ gym, modalities }: { gym: Gym; modalities: Modality[] }) {
         instagram: blankToNull(v.instagram?.replace(/^@/, '')),
         website: blankToNull(v.website),
         house_rules: blankToNull(v.house_rules),
+        head_instructor: blankToNull(v.head_instructor),
+        open_mat_tags: tags,
         location: pin,
         modality_ids: modalityIds,
         ...(logo.id !== undefined ? { logo_id: logo.id } : {}),
@@ -170,8 +176,13 @@ function Form({ gym, modalities }: { gym: Gym; modalities: Modality[] }) {
         <SectionTitle>Modalidades</SectionTitle>
         <ModalityChips modalities={modalities} selected={modalityIds} onChange={setModalityIds} />
 
+        <SectionTitle>Open mat</SectionTitle>
+        {field('head_instructor', 'Professor(a) responsável', { autoComplete: 'name', placeholder: 'Ex.: Prof. Ana Souza' })}
+        <Text style={font.label}>Formato e taxa</Text>
+        <OpenMatTagPicker value={tags} onChange={setTags} />
+
         <SectionTitle>Contato e redes</SectionTitle>
-        {field('whatsapp', 'WhatsApp', { keyboardType: 'phone-pad' })}
+        {field('whatsapp', 'WhatsApp de contato', { keyboardType: 'phone-pad', placeholder: '(21) 99999-0000' })}
         {field('phone', 'Telefone', { keyboardType: 'phone-pad' })}
         {field('instagram', 'Instagram', { autoCapitalize: 'none', placeholder: '@academia' })}
         {field('email', 'E-mail', { autoCapitalize: 'none', keyboardType: 'email-address' })}

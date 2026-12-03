@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import type { LatLng, RegisterIn } from '@/api/types';
+import type { LatLng, OpenMatTag, RegisterIn } from '@/api/types';
 import { emailSchema, passwordSchema } from '@/lib/forms';
 
 const confirm = z.string().min(1, 'Repita a senha');
@@ -51,6 +51,10 @@ export const registerSchema = z
     modality_ids: z.array(z.number()).optional(),
     location: z.object({ lat: z.number(), lng: z.number() }).nullable().optional(),
     instagram: instagramSchema,
+    whatsapp: z.string().trim().max(30, 'Número muito longo').optional(),
+    head_instructor: z.string().trim().max(120, 'Até 120 caracteres').optional(),
+    open_mat_tags: z.array(z.enum(['kimono', 'no_gi', 'free', 'visitor_fee'])).optional(),
+    experience_level: z.string().trim().max(60, 'Até 60 caracteres').optional(),
     email: emailSchema,
     password: passwordSchema,
     confirm,
@@ -99,6 +103,9 @@ export function registerBody(v: RegisterValues, location: LatLng): RegisterIn {
       location,
       modality_ids: v.modality_ids ?? [],
       instagram: normalizeInstagram(v.instagram),
+      whatsapp: blankToNull(v.whatsapp),
+      head_instructor: blankToNull(v.head_instructor),
+      open_mat_tags: (v.open_mat_tags ?? []) as OpenMatTag[],
     },
   };
 }

@@ -9,19 +9,20 @@ import { errorMessage } from '@/api/client';
 import { useFavorites, useGym, useOccurrenceSearch, useToggleFavorite } from '@/api/queries';
 import type { Gym } from '@/api/types';
 import { HouseRules } from '@/components/gym/house-rules';
+import { OpenMatTags, VerifiedBadge } from '@/components/gym/profile-extras';
 import { InstagramChip } from '@/components/gym/instagram-chip';
 import { MapPreview } from '@/components/gym/map-preview';
 import { Icon } from '@/components/icon';
 import { OccurrenceCard } from '@/components/occurrence-card';
 import { PhotoGallery } from '@/components/photo-gallery';
 import { ModalityTag } from '@/components/tags';
-import { Badge, Button, ErrorState, Loading, SectionTitle } from '@/components/ui';
+import { Button, ErrorState, Loading, SectionTitle } from '@/components/ui';
 import { toIsoWithOffset } from '@/lib/dates';
 import { openDirections } from '@/lib/directions';
 import { formatAddress } from '@/lib/format';
 import { gymShareText } from '@/lib/share';
 import { DEVICE_TZ } from '@/lib/map';
-import { colors, font, radius, spacing } from '@/lib/theme';
+import { colors, font, fonts, radius, spacing } from '@/lib/theme';
 import { useSession } from '@/stores/session';
 
 export default function GymScreen() {
@@ -83,13 +84,19 @@ function GymDetail({ gym }: { gym: Gym }) {
           <View style={styles.titleRow}>
             {gym.logo_url ? <Image source={{ uri: gym.logo_url }} style={styles.logo} contentFit="cover" /> : null}
             <Text style={[font.title, { flex: 1 }]}>{gym.name}</Text>
-            {gym.is_verified ? <Badge label="Verificada" tone="success" /> : null}
+            <VerifiedBadge verified={gym.is_verified} />
           </View>
           <View style={styles.badges}>
             {gym.modalities.map((m) => (
               <ModalityTag key={m.id} modality={m} />
             ))}
           </View>
+          <OpenMatTags tags={gym.open_mat_tags} />
+          {gym.head_instructor ? (
+            <Text style={font.caption}>
+              Professor(a) responsável: <Text style={styles.instructor}>{gym.head_instructor}</Text>
+            </Text>
+          ) : null}
           {gym.instagram ? <InstagramChip user={gym.instagram} /> : null}
         </View>
 
@@ -174,6 +181,7 @@ function FavoriteButton({ gymId }: { gymId: string }) {
 }
 
 const styles = StyleSheet.create({
+  instructor: { fontFamily: fonts.bodySemi, color: colors.textPrimary },
   container: {
     padding: spacing.lg,
     gap: spacing.xl,

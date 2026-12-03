@@ -44,7 +44,9 @@ const mockGym = {
   id: 'g1',
   slug: 'leao-bjj',
   owner_user_id: 'o1',
-  is_verified: false,
+  is_verified: true,
+  head_instructor: 'Prof. Léo',
+  open_mat_tags: ['kimono', 'free'],
   name: 'Leão BJJ',
   description: null,
   street: 'Rua Um',
@@ -131,6 +133,15 @@ describe('detalhes da academia', () => {
     await render(<GymScreen />);
     expect(screen.getByText('Ver treino e confirmar presença')).toBeTruthy();
     expect(screen.getByText('Fotos do tatame')).toBeTruthy();
+  });
+
+  it('mostra selo verificado, professor e formato do open mat', async () => {
+    await render(<GymScreen />);
+    expect(screen.getByLabelText('Academia Verificada')).toBeTruthy();
+    expect(screen.getByText('Prof. Léo')).toBeTruthy();
+    expect(screen.getByText('Kimono')).toBeTruthy();
+    expect(screen.getByText('Gratuito')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'WhatsApp' })).toBeTruthy();
   });
 
   it('compartilha pelo menu nativo', async () => {

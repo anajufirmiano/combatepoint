@@ -36,6 +36,7 @@ class AttendeeOut(BaseModel):
     athlete_id: uuid.UUID
     full_name: str
     avatar_url: str | None
+    experience_level: str | None = None
     modalities: list[AthleteModalityOut]
     status: AttendanceStatus
     checked_in: bool

@@ -58,6 +58,7 @@ async def create_gym(db: AsyncSession, owner: User, data: GymCreate, *, commit: 
     modalities = await catalog.load_modalities(db, data.modality_ids)
     fields = data.model_dump(exclude={"modality_ids", "location"})
     fields["state"] = fields["state"].upper()
+    fields["open_mat_tags"] = [t.value for t in data.open_mat_tags]
     gym = Gym(
         **fields,
         owner_user_id=owner.id,
@@ -96,6 +97,8 @@ async def update_gym(db: AsyncSession, gym: Gym, data: GymUpdate) -> Gym:
         gym.location = to_wkt_point(data.location)
     if changes.get("state"):
         changes["state"] = changes["state"].upper()
+    if "open_mat_tags" in changes:
+        changes["open_mat_tags"] = [t.value for t in data.open_mat_tags or []]
     for key, value in changes.items():
         setattr(gym, key, value)
     await db.commit()
@@ -248,6 +251,7 @@ async def directory(
                 **gym_brief(gym).model_dump(),
                 state=gym.state,
                 instagram=gym.instagram,
+                open_mat_tags=list(gym.open_mat_tags or []),
                 modalities=[ModalityBrief.model_validate(m) for m in gym.modalities],
                 distance_m=round(dist, 1) if dist is not None else None,
                 open_mat_today=bool(is_open),
@@ -267,6 +271,7 @@ def gym_brief(gym: Gym) -> GymBrief:
         location=to_latlng(gym.location),
         logo_url=media_url(gym.logo),
         cover_url=media_url(gym.cover),
+        is_verified=gym.is_verified,
     )
 
 
@@ -292,6 +297,8 @@ def gym_out(gym: Gym) -> GymOut:
         instagram=gym.instagram,
         website=gym.website,
         house_rules=gym.house_rules,
+        head_instructor=gym.head_instructor,
+        open_mat_tags=list(gym.open_mat_tags or []),
         logo_url=media_url(gym.logo),
         cover_url=media_url(gym.cover),
         modalities=[ModalityBrief.model_validate(m) for m in gym.modalities],

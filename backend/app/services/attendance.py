@@ -281,6 +281,7 @@ async def list_attendees(db: AsyncSession, occ: EventOccurrence, viewer: User) -
             athlete_id=profile.user_id,
             full_name=profile.full_name,
             avatar_url=media_url(profile.avatar),
+            experience_level=profile.experience_level,
             modalities=[
                 AthleteModalityOut(
                     modality=ModalityBrief.model_validate(m.modality),

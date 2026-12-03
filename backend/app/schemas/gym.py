@@ -4,10 +4,28 @@ from datetime import datetime
 
 from pydantic import BaseModel, EmailStr, Field, field_validator
 
+from app.models.enums import OpenMatTag
 from app.schemas.catalog import ModalityBrief
 from app.schemas.common import LatLng
 
 _INSTAGRAM = re.compile(r"^[A-Za-z0-9._]{1,30}$")
+
+
+def normalize_open_mat_tags(value: list[OpenMatTag] | None) -> list[OpenMatTag] | None:
+    """Tira repetidas, mantém a ordem e não deixa marcar Gratuito com Taxa de visitante."""
+    if value is None:
+        return None
+    tags = list(dict.fromkeys(value))
+    if OpenMatTag.FREE in tags and OpenMatTag.VISITOR_FEE in tags:
+        raise ValueError("Escolha Gratuito ou Taxa de visitante, não os dois")
+    return tags
+
+
+def _blank(value: str | None) -> str | None:
+    if value is None:
+        return None
+    value = " ".join(value.split())
+    return value or None
 
 
 def normalize_instagram(value: str | None) -> str | None:
@@ -41,8 +59,12 @@ class GymBase(BaseModel):
     instagram: str | None = None
     website: str | None = None
     house_rules: str | None = Field(default=None, max_length=4000)
+    head_instructor: str | None = Field(default=None, max_length=120)
+    open_mat_tags: list[OpenMatTag] = Field(default_factory=list, max_length=4)
 
     _instagram = field_validator("instagram")(classmethod(lambda cls, v: normalize_instagram(v)))
+    _tags = field_validator("open_mat_tags")(classmethod(lambda cls, v: normalize_open_mat_tags(v)))
+    _instructor = field_validator("head_instructor")(classmethod(lambda cls, v: _blank(v)))
 
 
 class GymCreate(GymBase):
@@ -68,9 +90,13 @@ class GymUpdate(BaseModel):
     instagram: str | None = None
     website: str | None = None
     house_rules: str | None = None
+    head_instructor: str | None = Field(default=None, max_length=120)
+    open_mat_tags: list[OpenMatTag] | None = Field(default=None, max_length=4)
     modality_ids: list[int] | None = Field(default=None, min_length=1)
 
     _instagram = field_validator("instagram")(classmethod(lambda cls, v: normalize_instagram(v)))
+    _tags = field_validator("open_mat_tags")(classmethod(lambda cls, v: normalize_open_mat_tags(v)))
+    _instructor = field_validator("head_instructor")(classmethod(lambda cls, v: _blank(v)))
 
 
 class GymOut(GymBase):
@@ -92,6 +118,7 @@ class GymBrief(BaseModel):
     location: LatLng
     logo_url: str | None = None
     cover_url: str | None = None
+    is_verified: bool = False
 
 
 class GymNearbyOut(GymBrief):
@@ -112,6 +139,7 @@ class GymLookupOut(BaseModel):
 class GymDirectoryItem(GymBrief):
     state: str
     instagram: str | None
+    open_mat_tags: list[OpenMatTag] = []
     modalities: list[ModalityBrief]
     distance_m: float | None = None
     open_mat_today: bool = False

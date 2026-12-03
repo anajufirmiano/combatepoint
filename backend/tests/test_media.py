@@ -164,8 +164,8 @@ async def test_photo_limit_per_athlete(client, gym_owner, db):
     from app.core.config import settings
 
     athlete, _, occ_id = await _checked_in_athlete(client, gym_owner, db)
-    original = settings.max_photos_per_athlete_per_occurrence
-    settings.max_photos_per_athlete_per_occurrence = 2
+    original = settings.max_photos_per_user_per_occurrence
+    settings.max_photos_per_user_per_occurrence = 2
     try:
         imgs = [await upload_image(client, athlete) for _ in range(3)]
         r = await client.post(
@@ -175,7 +175,7 @@ async def test_photo_limit_per_athlete(client, gym_owner, db):
         )
         assert r.status_code == 422
     finally:
-        settings.max_photos_per_athlete_per_occurrence = original
+        settings.max_photos_per_user_per_occurrence = original
 
 
 async def test_delete_and_hide_photos(client, gym_owner, db):

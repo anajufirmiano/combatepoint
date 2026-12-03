@@ -38,9 +38,11 @@ export function chooseSource(): Promise<'camera' | 'library' | null> {
 export async function pickImages(
   purpose: MediaPurpose,
   source: 'camera' | 'library',
-  multiple = false,
+  /** true = até 10 fotos; um número = até essa quantidade (ex.: o que resta da cota do mural) */
+  multiple: boolean | number = false,
 ): Promise<PickedImage[]> {
   const aspect = ASPECT[purpose];
+  const max = typeof multiple === 'number' ? Math.max(1, multiple) : multiple ? 10 : 1;
   const perm =
     source === 'camera'
       ? await ImagePicker.requestCameraPermissionsAsync()
@@ -54,15 +56,15 @@ export async function pickImages(
     quality: 1,
     allowsEditing: !!aspect,
     aspect,
-    allowsMultipleSelection: multiple && !aspect,
-    selectionLimit: multiple ? 10 : 1,
+    allowsMultipleSelection: max > 1 && !aspect,
+    selectionLimit: max,
   };
   const result =
     source === 'camera' ? await ImagePicker.launchCameraAsync(options) : await ImagePicker.launchImageLibraryAsync(options);
   if (result.canceled) return [];
 
   return Promise.all(
-    result.assets.map(async (a) => {
+    result.assets.slice(0, max).map(async (a) => {
       const size = fitWithin(a.width, a.height, MAX_SIDE[purpose]);
       const out = await manipulateAsync(a.uri, size.width !== a.width ? [{ resize: size }] : [], {
         compress: 0.8,

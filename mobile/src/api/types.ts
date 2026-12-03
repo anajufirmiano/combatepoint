@@ -51,3 +51,4 @@ export type AthleteRanking = S['AthleteRankingOut'];
 export type AthleteRankingEntry = S['AthleteRankingEntry'];
 export type GymRanking = S['GymRankingOut'];
 export type GymRankingEntry = S['GymRankingEntry'];
+export type OpenMatTag = S['OpenMatTag'];

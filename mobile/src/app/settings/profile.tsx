@@ -10,6 +10,7 @@ import { errorMessage } from '@/api/client';
 import { useAthleteProfile, useModalities, useSaveAthleteProfile } from '@/api/queries';
 import type { AthleteProfile, LatLng, Modality } from '@/api/types';
 import { AvatarPicker } from '@/components/avatar-picker';
+import { ExperienceLevelField } from '@/components/experience-level-field';
 import { type AthleteModalityValue, AthleteModalityPicker } from '@/components/modality-picker';
 import { Text } from '@/components/text';
 import { Button, ErrorState, Loading, SectionTitle, TextField } from '@/components/ui';
@@ -21,6 +22,7 @@ const schema = z.object({
   city: z.string().trim().optional(),
   neighborhood: z.string().trim().optional(),
   bio: z.string().trim().max(1000, 'Até 1000 caracteres').optional(),
+  experience_level: z.string().trim().max(60, 'Até 60 caracteres').optional(),
   weight: z
     .string()
     .optional()
@@ -62,6 +64,7 @@ function Form({ profile, modalities }: { profile: AthleteProfile; modalities: Mo
       city: profile.city ?? '',
       neighborhood: profile.neighborhood ?? '',
       bio: profile.bio ?? '',
+      experience_level: profile.experience_level ?? '',
       weight: profile.approx_weight_kg ? String(Number(profile.approx_weight_kg)).replace('.', ',') : '',
     },
   });
@@ -88,6 +91,7 @@ function Form({ profile, modalities }: { profile: AthleteProfile; modalities: Mo
         city: blankToNull(v.city),
         neighborhood: blankToNull(v.neighborhood),
         bio: blankToNull(v.bio),
+        experience_level: blankToNull(v.experience_level),
         approx_weight_kg: v.weight?.trim() ? parseDecimal(v.weight) : null,
         home_location: home,
         avatar_id: avatar.id,
@@ -145,6 +149,13 @@ function Form({ profile, modalities }: { profile: AthleteProfile; modalities: Mo
           )}
         />
         <Text style={font.caption}>Seu peso só aparece para as academias, para montar os pares de sparring.</Text>
+        <Controller
+          control={control}
+          name="experience_level"
+          render={({ field, fieldState }) => (
+            <ExperienceLevelField value={field.value ?? ''} onChange={field.onChange} error={fieldState.error?.message} />
+          )}
+        />
         <Controller
           control={control}
           name="bio"

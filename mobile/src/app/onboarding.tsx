@@ -22,10 +22,12 @@ import {
   AthleteModalityPicker,
   ModalityChips,
 } from '@/components/modality-picker';
+import { ExperienceLevelField } from '@/components/experience-level-field';
 import { LocationPicker } from '@/components/location-picker';
 import { Button, ErrorState, Loading, SectionTitle, TextField } from '@/components/ui';
 import { instagramSchema, normalizeInstagram } from '@/lib/auth-forms';
 import { parseDecimal } from '@/lib/forms';
+import { signupDraft } from '@/lib/signup-draft';
 import { colors, font, radius, spacing } from '@/lib/theme';
 import { useCurrentLocation } from '@/hooks/use-location';
 import { useSession } from '@/stores/session';
@@ -69,6 +71,7 @@ const athleteSchema = z.object({
   full_name: z.string().trim().min(2, 'Informe seu nome'),
   city: optional,
   neighborhood: optional,
+  experience_level: z.string().trim().max(60, 'Até 60 caracteres').optional(),
   weight: z
     .string()
     .optional()
@@ -87,7 +90,13 @@ function AthleteForm({ modalities }: { modalities: ModalityList }) {
   const signupName = useSession((s) => s.user?.full_name ?? '');
   const { control, handleSubmit, formState } = useForm<AthleteValues>({
     resolver: zodResolver(athleteSchema),
-    defaultValues: { full_name: signupName, city: '', neighborhood: '', weight: '' },
+    defaultValues: {
+      full_name: signupName,
+      city: '',
+      neighborhood: '',
+      weight: '',
+      experience_level: signupDraft.peekExperienceLevel(),
+    },
   });
 
   const askLocation = async () => {
@@ -115,11 +124,13 @@ function AthleteForm({ modalities }: { modalities: ModalityList }) {
             city: blankToNull(v.city),
             neighborhood: blankToNull(v.neighborhood),
             approx_weight_kg: v.weight?.trim() ? parseDecimal(v.weight) : null,
+            experience_level: blankToNull(v.experience_level),
             home_location: home,
             modalities: selected,
           },
         }),
       );
+      signupDraft.takeExperienceLevel();
       await finish();
     } catch (e) {
       setError(errorMessage(e));
@@ -165,6 +176,13 @@ function AthleteForm({ modalities }: { modalities: ModalityList }) {
             onChangeText={field.onChange}
             error={fieldState.error?.message}
           />
+        )}
+      />
+      <Controller
+        control={control}
+        name="experience_level"
+        render={({ field, fieldState }) => (
+          <ExperienceLevelField value={field.value ?? ''} onChange={field.onChange} error={fieldState.error?.message} />
         )}
       />
 

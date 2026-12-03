@@ -70,6 +70,7 @@ function AthleteSummary() {
           {p.city || p.neighborhood ? (
             <Text style={font.caption}>{[p.neighborhood, p.city].filter(Boolean).join(', ')}</Text>
           ) : null}
+          {p.experience_level ? <Text style={styles.weight}>{p.experience_level}</Text> : null}
           {p.approx_weight_kg ? <Text style={styles.weight}>~{Number(p.approx_weight_kg)} kg</Text> : null}
         </View>
       </View>

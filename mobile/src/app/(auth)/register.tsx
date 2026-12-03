@@ -7,6 +7,8 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View
 import { api, errorMessage } from '@/api/client';
 import { useModalities } from '@/api/queries';
 import type { LatLng } from '@/api/types';
+import { ExperienceLevelField } from '@/components/experience-level-field';
+import { OpenMatTagPicker } from '@/components/gym/profile-extras';
 import { HomeGymPicker } from '@/components/gym-picker';
 import { Icon, type IconName } from '@/components/icon';
 import { LocationPicker } from '@/components/location-picker';
@@ -15,6 +17,7 @@ import { Text } from '@/components/text';
 import { Button, Loading, SectionTitle, TextField, TextLink } from '@/components/ui';
 import { FALLBACK_LOCATION, useCurrentLocation } from '@/hooks/use-location';
 import { type RegisterValues, registerBody, registerSchema } from '@/lib/auth-forms';
+import { signupDraft } from '@/lib/signup-draft';
 import { colors, font, radius, spacing, tints } from '@/lib/theme';
 import { useSession } from '@/stores/session';
 
@@ -49,6 +52,10 @@ export default function Register() {
       state: '',
       modality_ids: [],
       instagram: '',
+      whatsapp: '',
+      head_instructor: '',
+      open_mat_tags: [],
+      experience_level: '',
       email: '',
       password: '',
       confirm: '',
@@ -62,6 +69,8 @@ export default function Register() {
       const body = registerBody(values, values.location ?? FALLBACK_LOCATION);
       const { data, error: apiError } = await api.POST('/api/v1/auth/register', { body });
       if (!data) throw apiError;
+      // A faixa/nível vai junto com o perfil de atleta, no passo seguinte
+      signupDraft.setExperienceLevel(values.role === 'athlete' ? (values.experience_level ?? '') : '');
       await signIn(data); // conta criada já entra; o layout leva para o onboarding
     } catch (e) {
       setError(errorMessage(e));
@@ -120,6 +129,13 @@ export default function Register() {
               control={control}
               name="home_gym"
               render={({ field }) => <HomeGymPicker value={field.value} onChange={field.onChange} />}
+            />
+            <Controller
+              control={control}
+              name="experience_level"
+              render={({ field, fieldState }) => (
+                <ExperienceLevelField value={field.value ?? ''} onChange={field.onChange} error={fieldState.error?.message} />
+              )}
             />
           </>
         ) : (
@@ -184,7 +200,7 @@ export default function Register() {
   );
 }
 
-type Field = 'gym_name' | 'street' | 'number' | 'neighborhood' | 'city' | 'state' | 'instagram';
+type Field = 'gym_name' | 'street' | 'number' | 'neighborhood' | 'city' | 'state' | 'instagram' | 'whatsapp' | 'head_instructor';
 
 /** Perfil Academia / Organizador: nome, endereço, ponto no mapa, modalidades e Instagram. */
 function GymFields({ control }: { control: Control<RegisterValues> }) {
@@ -248,12 +264,22 @@ function GymFields({ control }: { control: Control<RegisterValues> }) {
         )}
       />
 
-      <SectionTitle>Instagram</SectionTitle>
+      <SectionTitle>Open mat (opcional)</SectionTitle>
+      {field('head_instructor', 'Professor(a) responsável', { autoCapitalize: 'words', placeholder: 'Ex.: Prof. Ana Souza' })}
+      <Text style={font.label}>Formato e taxa</Text>
+      <Controller
+        control={control}
+        name="open_mat_tags"
+        render={({ field: f }) => <OpenMatTagPicker value={f.value ?? []} onChange={f.onChange} />}
+      />
+
+      <SectionTitle>Contato</SectionTitle>
       {field('instagram', 'Instagram da academia', {
         autoCapitalize: 'none',
         autoCorrect: false,
         placeholder: '@usuario',
       })}
+      {field('whatsapp', 'WhatsApp de contato (opcional)', { keyboardType: 'phone-pad', placeholder: '(21) 99999-0000' })}
     </>
   );
 }

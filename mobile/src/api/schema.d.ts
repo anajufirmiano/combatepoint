@@ -1037,6 +1037,8 @@ export interface components {
             approx_weight_kg?: number | string | null;
             /** Bio */
             bio?: string | null;
+            /** Experience Level */
+            experience_level?: string | null;
             /** Avatar Id */
             avatar_id?: string | null;
             /** Modalities */
@@ -1064,6 +1066,8 @@ export interface components {
             approx_weight_kg: string | null;
             /** Bio */
             bio: string | null;
+            /** Experience Level */
+            experience_level?: string | null;
             /** Modalities */
             modalities: components["schemas"]["AthleteModalityOut"][];
         };
@@ -1159,6 +1163,8 @@ export interface components {
             full_name: string;
             /** Avatar Url */
             avatar_url: string | null;
+            /** Experience Level */
+            experience_level?: string | null;
             /** Modalities */
             modalities: components["schemas"]["AthleteModalityOut"][];
             status: components["schemas"]["AttendanceStatus"];
@@ -1533,6 +1539,11 @@ export interface components {
             logo_url?: string | null;
             /** Cover Url */
             cover_url?: string | null;
+            /**
+             * Is Verified
+             * @default false
+             */
+            is_verified: boolean;
         };
         /** GymCreate */
         GymCreate: {
@@ -1570,6 +1581,10 @@ export interface components {
             website?: string | null;
             /** House Rules */
             house_rules?: string | null;
+            /** Head Instructor */
+            head_instructor?: string | null;
+            /** Open Mat Tags */
+            open_mat_tags?: components["schemas"]["OpenMatTag"][];
             /** Modality Ids */
             modality_ids: number[];
         };
@@ -1593,10 +1608,20 @@ export interface components {
             logo_url?: string | null;
             /** Cover Url */
             cover_url?: string | null;
+            /**
+             * Is Verified
+             * @default false
+             */
+            is_verified: boolean;
             /** State */
             state: string;
             /** Instagram */
             instagram: string | null;
+            /**
+             * Open Mat Tags
+             * @default []
+             */
+            open_mat_tags: components["schemas"]["OpenMatTag"][];
             /** Modalities */
             modalities: components["schemas"]["ModalityBrief"][];
             /** Distance M */
@@ -1648,6 +1673,11 @@ export interface components {
             logo_url?: string | null;
             /** Cover Url */
             cover_url?: string | null;
+            /**
+             * Is Verified
+             * @default false
+             */
+            is_verified: boolean;
             /** Distance M */
             distance_m: number;
             /** Modalities */
@@ -1689,6 +1719,10 @@ export interface components {
             website?: string | null;
             /** House Rules */
             house_rules?: string | null;
+            /** Head Instructor */
+            head_instructor?: string | null;
+            /** Open Mat Tags */
+            open_mat_tags?: components["schemas"]["OpenMatTag"][];
             /**
              * Id
              * Format: uuid
@@ -1784,6 +1818,10 @@ export interface components {
             website?: string | null;
             /** House Rules */
             house_rules?: string | null;
+            /** Head Instructor */
+            head_instructor?: string | null;
+            /** Open Mat Tags */
+            open_mat_tags?: components["schemas"]["OpenMatTag"][] | null;
             /** Modality Ids */
             modality_ids?: number[] | null;
         };
@@ -2168,6 +2206,12 @@ export interface components {
          * @enum {string}
          */
         OccurrenceStatus: "scheduled" | "cancelled" | "finished";
+        /**
+         * OpenMatTag
+         * @description Formato e taxa do open mat, em tags rápidas no perfil da academia.
+         * @enum {string}
+         */
+        OpenMatTag: "kimono" | "no_gi" | "free" | "visitor_fee";
         /** PhotoAuthor */
         PhotoAuthor: {
             /**

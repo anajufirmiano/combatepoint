@@ -224,6 +224,7 @@ function AttendeeCard({ a, children }: { a: Attendee; children?: React.ReactNode
         </View>
         <View style={{ flex: 1, gap: 2 }}>
           <Text style={styles.name}>{a.full_name}</Text>
+          {a.experience_level ? <Text style={styles.level}>{a.experience_level}</Text> : null}
           {detail ? <Text style={font.caption}>{detail}</Text> : null}
           {a.approx_weight_kg ? <Text style={font.caption}>~{a.approx_weight_kg} kg</Text> : null}
         </View>
@@ -236,6 +237,7 @@ function AttendeeCard({ a, children }: { a: Attendee; children?: React.ReactNode
 }
 
 const styles = StyleSheet.create({
+  level: { ...font.caption, color: colors.textPrimary },
   container: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xxl * 2 },
   when: { ...font.numeric, color: colors.primary, fontSize: 15 },
   stats: { flexDirection: 'row', gap: spacing.sm },
