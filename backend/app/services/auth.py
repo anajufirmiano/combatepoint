@@ -1,3 +1,6 @@
+import hashlib
+import hmac
+import secrets
 from datetime import UTC, datetime, timedelta
 
 from fastapi import HTTPException, status
@@ -12,9 +15,19 @@ from app.core.security import (
     new_refresh_token,
     verify_password,
 )
-from app.models import AthleteProfile, Gym, RefreshToken, User
+from app.models import AthleteProfile, Gym, PasswordResetCode, RefreshToken, User
 from app.models.enums import UserRole
-from app.schemas.auth import AuthOut, LoginIn, RegisterIn, TokenPair, UserOut
+from app.schemas.auth import (
+    AuthOut,
+    ForgotPasswordIn,
+    ForgotPasswordOut,
+    LoginIn,
+    RegisterIn,
+    ResetPasswordIn,
+    TokenPair,
+    UserOut,
+)
+from app.services.mailer import send_email
 
 
 async def profile_completed(db: AsyncSession, user: User) -> bool:
@@ -29,6 +42,7 @@ async def user_out(db: AsyncSession, user: User) -> UserOut:
     return UserOut(
         id=user.id,
         email=user.email,
+        full_name=user.full_name,
         role=user.role,
         profile_completed=await profile_completed(db, user),
     )
@@ -54,7 +68,12 @@ async def register(db: AsyncSession, data: RegisterIn) -> AuthOut:
     taken = await db.scalar(select(exists().where(User.email == data.email)))
     if taken:
         raise HTTPException(status.HTTP_409_CONFLICT, "E-mail já cadastrado")
-    user = User(email=data.email, password_hash=hash_password(data.password), role=data.role)
+    user = User(
+        email=data.email,
+        full_name=data.full_name,
+        password_hash=hash_password(data.password),
+        role=data.role,
+    )
     db.add(user)
     await db.flush()
     tokens = await _issue_tokens(db, user)
@@ -112,3 +131,97 @@ async def logout(db: AsyncSession, raw_token: str) -> None:
         .values(revoked_at=datetime.now(UTC))
     )
     await db.commit()
+
+
+FORGOT_DETAIL = (
+    "Se o e-mail estiver cadastrado, enviamos um código de 6 dígitos para redefinir a senha."
+)
+INVALID_CODE = "Código inválido ou expirado. Peça um novo código."
+
+
+def _code_hash(user_id, code: str) -> str:
+    """HMAC do código com o segredo da API: o banco nunca guarda o código em claro."""
+    key = settings.jwt_secret.encode()
+    return hmac.new(key, f"{user_id}:{code}".encode(), hashlib.sha256).hexdigest()
+
+
+async def forgot_password(db: AsyncSession, data: ForgotPasswordIn) -> ForgotPasswordOut:
+    """Gera um código de 6 dígitos e manda por e-mail. Responde igual exista ou não a conta."""
+    out = ForgotPasswordOut(detail=FORGOT_DETAIL)
+    user = await db.scalar(select(User).where(User.email == data.email))
+    if user is None or not user.is_active:
+        return out
+    now = datetime.now(UTC)
+    last = await db.scalar(
+        select(PasswordResetCode)
+        .where(PasswordResetCode.user_id == user.id)
+        .order_by(PasswordResetCode.created_at.desc())
+        .limit(1)
+    )
+    if (
+        last is not None
+        and (now - last.created_at).total_seconds() < settings.password_reset_resend_seconds
+    ):
+        return out  # evita spam: um código por minuto
+    # Um código novo invalida os anteriores
+    await db.execute(
+        update(PasswordResetCode)
+        .where(PasswordResetCode.user_id == user.id, PasswordResetCode.used_at.is_(None))
+        .values(used_at=now)
+    )
+    code = f"{secrets.randbelow(1_000_000):06d}"
+    db.add(
+        PasswordResetCode(
+            user_id=user.id,
+            code_hash=_code_hash(user.id, code),
+            expires_at=now + timedelta(minutes=settings.password_reset_ttl_minutes),
+        )
+    )
+    await db.commit()
+    await send_email(
+        user.email,
+        "Seu código para redefinir a senha do CombatePoint",
+        f"Olá{', ' + user.full_name.split()[0] if user.full_name else ''}!\n\n"
+        f"Seu código é {code}. Ele vale por {settings.password_reset_ttl_minutes} minutos.\n\n"
+        "Se não foi você que pediu, ignore este e-mail: sua senha continua a mesma.",
+    )
+    if settings.password_reset_debug:
+        out.debug_code = code
+    return out
+
+
+async def reset_password(db: AsyncSession, data: ResetPasswordIn) -> AuthOut:
+    """Troca a senha com o código, derruba as outras sessões e já entra na conta."""
+    invalid = HTTPException(status.HTTP_400_BAD_REQUEST, INVALID_CODE)
+    user = await db.scalar(select(User).where(User.email == data.email))
+    if user is None or not user.is_active:
+        raise invalid
+    now = datetime.now(UTC)
+    reset = await db.scalar(
+        select(PasswordResetCode)
+        .where(
+            PasswordResetCode.user_id == user.id,
+            PasswordResetCode.used_at.is_(None),
+            PasswordResetCode.expires_at > now,
+        )
+        .order_by(PasswordResetCode.created_at.desc())
+        .limit(1)
+        .with_for_update()
+    )
+    if reset is None or reset.attempts >= settings.password_reset_max_attempts:
+        raise invalid
+    if not hmac.compare_digest(reset.code_hash, _code_hash(user.id, data.code)):
+        reset.attempts += 1
+        await db.commit()
+        raise invalid
+    reset.used_at = now
+    user.password_hash = hash_password(data.new_password)
+    user.last_login_at = now
+    await db.execute(
+        update(RefreshToken)
+        .where(RefreshToken.user_id == user.id, RefreshToken.revoked_at.is_(None))
+        .values(revoked_at=now)
+    )
+    tokens = await _issue_tokens(db, user)
+    await db.commit()
+    return AuthOut(**tokens.model_dump(), user=await user_out(db, user))

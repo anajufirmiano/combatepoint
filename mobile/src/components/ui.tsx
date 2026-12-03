@@ -74,6 +74,28 @@ export function TextField({
   );
 }
 
+/** Link de texto (ação secundária: "Esqueci minha senha", "Criar conta"). Área de toque de 44 pt. */
+export function TextLink({
+  title,
+  onPress,
+  align = 'center',
+}: {
+  title: string;
+  onPress: () => void;
+  align?: 'center' | 'flex-end' | 'flex-start';
+}) {
+  return (
+    <Pressable
+      accessibilityRole="link"
+      accessibilityLabel={title}
+      onPress={onPress}
+      hitSlop={8}
+      style={({ pressed }) => [styles.link, { alignSelf: align }, pressed && { opacity: 0.6 }]}>
+      <Text style={styles.linkText}>{title}</Text>
+    </Pressable>
+  );
+}
+
 /** Chip de seleção: outline firme; selecionado ganha o tom (laranja por padrão). */
 export function Chip({
   label,
@@ -191,6 +213,8 @@ const styles = StyleSheet.create({
     fontFamily: fonts.body,
   },
   error: { color: colors.accent, fontSize: 13 },
+  link: { minHeight: 44, justifyContent: 'center' },
+  linkText: { fontFamily: fonts.bodySemi, fontSize: 15, color: colors.primary },
   chip: {
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,

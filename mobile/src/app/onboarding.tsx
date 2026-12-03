@@ -84,9 +84,10 @@ function AthleteForm({ modalities }: { modalities: ModalityList }) {
   const [selected, setSelected] = useState<AthleteModalityValue[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [home, setHome] = useState<LatLng | null>(null);
+  const signupName = useSession((s) => s.user?.full_name ?? '');
   const { control, handleSubmit, formState } = useForm<AthleteValues>({
     resolver: zodResolver(athleteSchema),
-    defaultValues: { full_name: '', city: '', neighborhood: '', weight: '' },
+    defaultValues: { full_name: signupName, city: '', neighborhood: '', weight: '' },
   });
 
   const askLocation = async () => {

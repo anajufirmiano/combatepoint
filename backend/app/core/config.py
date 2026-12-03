@@ -41,6 +41,21 @@ class Settings(BaseSettings):
     max_upload_bytes: int = 10 * 1024 * 1024
     max_photos_per_athlete_per_occurrence: int = 10
 
+    # Redefinição de senha por código enviado por e-mail
+    password_reset_ttl_minutes: int = 30
+    password_reset_max_attempts: int = 5
+    password_reset_resend_seconds: int = 60
+    # Só para desenvolvimento: devolve o código na resposta (nunca ligue em produção)
+    password_reset_debug: bool = False
+
+    # E-mail (SMTP). Sem SMTP_HOST, o e-mail é escrito no log da API.
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_user: str | None = None
+    smtp_password: str | None = None
+    smtp_starttls: bool = True
+    mail_from: str = "CombatePoint <nao-responda@combatepoint.app>"
+
     # Notificações
     expo_push_url: str = "https://exp.host/--/api/v2/push/send"
     expo_access_token: str | None = None

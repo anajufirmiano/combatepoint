@@ -148,6 +148,7 @@ async def main() -> None:
 
         athlete = User(
             email="atleta@combatspot.dev",
+            full_name="Atleta Demo",
             password_hash=hash_password(PASSWORD),
             role=UserRole.ATHLETE,
         )
