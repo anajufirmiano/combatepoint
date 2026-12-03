@@ -1,23 +1,57 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 
-import { Logo } from '@/components/logo';
+import type { MapPin } from '@/api/types';
+import { Logo, TatameMark } from '@/components/logo';
+import { PinMarker, pinFamily } from '@/components/map-marker';
 import { FloatingTabBar, type TabSpec } from '@/components/tab-bar';
 import { familyOf } from '@/components/tags';
 import { colors } from '@/lib/theme';
 
 describe('marca', () => {
-  it('logo escreve COMBATEPOINT com o E em laranja', async () => {
+  it('logo escreve CombatePoint em caixa mista ao lado do símbolo Tatame', async () => {
     await render(<Logo />);
-    const logo = screen.getByLabelText('CombatePoint');
-    expect(logo).toBeTruthy();
-    const e = screen.getByText('E');
-    expect(e).toHaveStyle({ color: colors.primary });
+    expect(screen.getByLabelText('CombatePoint')).toBeTruthy();
+    expect(screen.getByText('CombatePoint')).toBeTruthy();
+    expect(screen.queryByText('COMBATEPOINT')).toBeNull();
+  });
+
+  it('símbolo Tatame renderiza as barras e o ponto central', async () => {
+    await render(<TatameMark mono="#000" />);
+    expect(screen.getByTestId('tatame-point', { includeHiddenElements: true })).toBeTruthy();
+  });
+
+  it('CTA em âmbar com texto escuro (AAA)', () => {
+    expect(colors.primary).toBe('#F0B34A');
+    expect(colors.onPrimary).toBe('#071113');
+    expect(colors.background).toBe('#071113');
   });
 
   it('MMA conta como trocação; judô como grappling', () => {
     expect(familyOf('hybrid')).toBe('striking');
     expect(familyOf('striking')).toBe('striking');
     expect(familyOf('grappling')).toBe('grappling');
+  });
+});
+
+describe('pinos do mapa', () => {
+  const pin = (cats: ('grappling' | 'striking' | 'hybrid')[]) =>
+    ({
+      next_occurrence: { modalities: cats.map((c, i) => ({ id: i, slug: c, name: c, category: c })) },
+    }) as unknown as MapPin;
+
+  it('família vem da primeira modalidade do próximo treino', () => {
+    expect(pinFamily(pin(['grappling', 'striking']))).toBe('grappling');
+    expect(pinFamily(pin(['hybrid']))).toBe('striking');
+    expect(pinFamily(pin([]))).toBe('grappling');
+  });
+
+  it('grappling é círculo, trocação é losango e só o selecionado mostra as barras', async () => {
+    const { rerender } = await render(<PinMarker family="grappling" selected={false} />);
+    expect(screen.getByTestId('pin-grappling')).toBeTruthy();
+    expect(screen.queryByTestId('pin-selection')).toBeNull();
+    await rerender(<PinMarker family="striking" selected />);
+    expect(screen.getByTestId('pin-striking')).toBeTruthy();
+    expect(screen.getByTestId('pin-selection')).toBeTruthy();
   });
 });
 

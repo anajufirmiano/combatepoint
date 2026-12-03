@@ -5,6 +5,7 @@ import { Platform } from 'react-native';
 
 import { api } from '@/api/client';
 import { notificationHref } from '@/lib/notification-route';
+import { colors } from '@/lib/theme';
 
 /**
  * Push do CombatePoint.
@@ -42,7 +43,7 @@ export async function registerForPush(): Promise<string | null> {
       await N.setNotificationChannelAsync('default', {
         name: 'Avisos',
         importance: N.AndroidImportance.HIGH,
-        lightColor: '#FF7A2E',
+        lightColor: colors.primary,
       });
     }
     let { status } = await N.getPermissionsAsync();

@@ -12,7 +12,6 @@ export default function Welcome() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.hero}>
-        <View style={styles.stripe} />
         <Logo size={44} />
         <Text style={styles.tagline}>
           Open mats, sparrings e randoris perto de você. Encontre onde rolar hoje.
@@ -38,7 +37,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   hero: { flex: 1, justifyContent: 'center', gap: spacing.lg },
-  stripe: { width: 48, height: 6, backgroundColor: colors.primary },
   tagline: { fontFamily: fonts.bodyMedium, color: colors.textSecondary, fontSize: 18, lineHeight: 26 },
   tags: { flexDirection: 'row', gap: spacing.sm },
 });
