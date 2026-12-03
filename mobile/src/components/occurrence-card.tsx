@@ -33,7 +33,7 @@ export function OccurrenceCard({
           pressed && { backgroundColor: states.surfacePressed },
         ]}>
         <View style={styles.when}>
-          <Text style={[styles.day, isToday && { color: colors.accent }]}>{day}</Text>
+          <Text style={[styles.day, isToday && { color: colors.primary }]}>{day}</Text>
           <Text style={styles.time}>{formatTime(o.starts_at)}</Text>
           <Text style={styles.until}>até {formatTime(o.ends_at)}</Text>
         </View>
@@ -84,7 +84,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     overflow: 'hidden',
   },
-  today: { borderColor: colors.accent },
+  today: { borderColor: colors.primary },
   when: {
     width: 76,
     paddingVertical: spacing.md,

@@ -96,7 +96,7 @@ export function TextLink({
   );
 }
 
-/** Chip de seleção: outline firme; selecionado ganha o tom (laranja por padrão). */
+/** Chip de seleção: outline firme; selecionado ganha o tom (âmbar por padrão). */
 export function Chip({
   label,
   selected,
@@ -148,7 +148,7 @@ export function Card({ children, style }: { children: ReactNode; style?: ViewSty
   return <View style={[styles.card, style]}>{children}</View>;
 }
 
-/** Título de seção com um traço laranja à esquerda. */
+/** Título de seção com um traço âmbar à esquerda. */
 export function SectionTitle({ children }: { children: ReactNode }) {
   return (
     <View style={styles.sectionRow}>

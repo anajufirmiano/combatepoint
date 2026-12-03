@@ -84,9 +84,9 @@ function AgendaRow({ o }: { o: GymAgendaItem }) {
     <Link href={{ pathname: '/manage/[id]', params: { id: o.id } }} asChild>
       <Pressable
         accessibilityRole="button"
-        style={({ pressed }) => [styles.row, today && { borderColor: colors.accent }, pressed && { backgroundColor: states.surfacePressed }]}>
+        style={({ pressed }) => [styles.row, today && { borderColor: colors.primary }, pressed && { backgroundColor: states.surfacePressed }]}>
         <View style={styles.rowWhen}>
-          <Text style={[styles.rowDay, today && { color: colors.accent }]}>{formatDayLabel(o.starts_at)}</Text>
+          <Text style={[styles.rowDay, today && { color: colors.primary }]}>{formatDayLabel(o.starts_at)}</Text>
           <Text style={styles.rowTime}>{formatTime(o.starts_at)}</Text>
         </View>
         <View style={{ flex: 1, gap: 4 }}>

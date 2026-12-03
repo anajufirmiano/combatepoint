@@ -10,7 +10,7 @@ type Mode = 'date' | 'time';
 
 /**
  * Campo de data ou hora. No Android abre o seletor nativo em diálogo;
- * no iPhone usa o seletor compacto (tema escuro, destaque laranja).
+ * no iPhone usa o seletor compacto (tema escuro, destaque âmbar).
  */
 export function DateTimeField({
   label,

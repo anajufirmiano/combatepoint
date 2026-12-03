@@ -1,6 +1,6 @@
 # CombatePoint
 
-> Nome oficial: **CombatePoint**, com o **E** de "combate" (destacado em laranja no logo). As pastas e identificadores internos (`combatspot`, `app.combatspot`) continuam com o nome antigo para não quebrar o Git nem a sessão de quem já instalou.
+> Nome oficial: **CombatePoint**, em caixa mista, com o símbolo **Tatame** (quatro tatames em giro ao redor de um quadrado âmbar). Identidade completa em [`docs/brand/BRAND_BOOK.md`](docs/brand/BRAND_BOOK.md). As pastas e identificadores internos (`combatspot`, `app.combatspot`) continuam com o nome antigo para não quebrar o Git nem a sessão de quem já instalou.
 
 App **mobile** (Android e iOS) para encontrar e divulgar treinos livres de luta: Open Mat,
 Sparring Aberto, Randori/Interclubes e Treino Conjunto, em Jiu-Jitsu, Luta-Livre Esportiva,
