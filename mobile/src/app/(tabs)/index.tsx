@@ -14,6 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { type SearchQuery, useMapPins } from '@/api/queries';
 import type { MapPin } from '@/api/types';
 import { Icon } from '@/components/icon';
+import { PinMarker, pinFamily } from '@/components/map-marker';
 import { AccessTags, ModalityTag, TodayTag } from '@/components/tags';
 import { Button, Chip } from '@/components/ui';
 import { formatDayLabel, formatWhen } from '@/lib/dates';
@@ -90,14 +91,11 @@ export default function MapScreen() {
           if (details?.isGesture) setPendingRegion(region);
         }}>
         {pins.data?.map((p) => (
-          <Marker
+          <GymMarker
             key={p.gym.id}
-            coordinate={{ latitude: p.gym.location.lat, longitude: p.gym.location.lng }}
-            pinColor={selected?.gym.id === p.gym.id ? colors.textPrimary : colors.primary}
-            onPress={(e) => {
-              e.stopPropagation();
-              setSelected(p);
-            }}
+            pin={p}
+            selected={selected?.gym.id === p.gym.id}
+            onPress={() => setSelected(p)}
           />
         ))}
       </MapView>
@@ -200,6 +198,34 @@ function PinCard({ pin, onOpen }: { pin: MapPin; onOpen: (occurrenceId: string) 
         </Text>
       ) : null}
     </View>
+  );
+}
+
+/**
+ * Pino customizado (círculo/losango por família). No Android o marcador vira bitmap:
+ * acompanhamos mudanças só enquanto ele carrega ou está selecionado (para a animação
+ * das barras), e congelamos depois para o mapa continuar leve com muitos pinos.
+ */
+function GymMarker({ pin, selected, onPress }: { pin: MapPin; selected: boolean; onPress: () => void }) {
+  // Seleção para a qual o bitmap do marcador já foi redesenhado (null = ainda carregando).
+  const [settledFor, setSettledFor] = useState<boolean | null>(null);
+  useEffect(() => {
+    const t = setTimeout(() => setSettledFor(selected), selected ? 600 : 300);
+    return () => clearTimeout(t);
+  }, [selected]);
+  return (
+    <Marker
+      coordinate={{ latitude: pin.gym.location.lat, longitude: pin.gym.location.lng }}
+      anchor={{ x: 0.5, y: 0.5 }}
+      zIndex={selected ? 2 : 1}
+      tracksViewChanges={settledFor !== selected}
+      accessibilityLabel={pin.gym.name}
+      onPress={(e) => {
+        e.stopPropagation();
+        onPress();
+      }}>
+      <PinMarker family={pinFamily(pin)} selected={selected} />
+    </Marker>
   );
 }
 

@@ -1,50 +1,54 @@
 /**
  * CombatePoint — Design Tokens de cor (Dark Mode nativo)
- * Conceito: "Asfalto & Tatame"
- * - Cores FRIAS = identidade permanente (modalidade do treino)
- * - Cores QUENTES = ação e tempo (CTA, "Hoje", status de acesso)
+ * Brand Kit "Petróleo & Âmbar" (BRAND_BOOK.md, dez/2026)
+ * - Cores QUENTES = ação (CTA, foco, "acontecendo hoje", centro do logo Tatame)
+ * - Cores FRIAS = categoria do treino (Grappling círculo, Trocação losango)
  * Contrastes medidos contra `background` (WCAG 2.2).
  */
 export const colors = {
   // Base (60%)
-  background: '#121416', // asfalto: fundo de telas e do mapa
-  surface: '#1B1E21', // cards, bottom sheet recolhido, tab bar (30%)
-  surfaceElevated: '#262A2E', // bottom sheet aberto, modais, menus
-  border: '#383D42', // divisores decorativos (não usar em inputs)
-  borderStrong: '#6E767E', // bordas de input/chips outline — ≥3:1 em surface
-  // Marca e ação (10%)
-  primary: '#FF7A2E', // Laranja Brasa — CTAs, "E" do logo, tab ativa (7.1:1)
-  onPrimary: '#1A0B02', // texto/ícone sobre primary (7.4:1)
-  accent: '#FF4D5E', // Vermelho Sinal — selo "ACONTECENDO HOJE" (5.7:1)
-  onAccent: '#140809', // texto sobre accent (6.1:1)
-  // Modalidades (cores frias)
-  grapplingTag: '#A98BFF', // Roxo Faixa — Jiu-Jitsu, Luta-Livre, Judô, Wrestling (6.9:1)
-  strikingTag: '#3FC1D9', // Azul Córner — Muay Thai, Boxe, Taekwondo, MMA (8.7:1)
+  background: '#071113', // Asfalto Petróleo: fundo de telas e do mapa
+  surface: '#0D191C', // cards, bottom sheet recolhido, tab bar (30%)
+  surfaceElevated: '#152326', // bottom sheet aberto, modais, menus
+  border: '#273638', // divisores decorativos (não usar em inputs)
+  borderStrong: '#5F6F72', // bordas de input/chips outline — 3,6:1 no fundo
+  // Marca (30%)
+  secondary: '#2C6B75', // Petróleo: splash, capas, convites
+  onSecondary: '#EDE6DE', // texto sobre Petróleo (4,9:1, só títulos)
+  // Ação (10%)
+  primary: '#F0B34A', // Âmbar — CTAs, centro do logo, tab ativa (10,2:1)
+  onPrimary: '#071113', // texto/ícone sobre primary (10,2:1)
+  accent: '#FF7A8A', // Vermelho Alerta — erros, cancelado, lotado, badge (7,7:1)
+  onAccent: '#071113', // texto sobre accent (7,7:1)
+  // Modalidades (cores frias; só mapa, selos e filtros)
+  grapplingTag: '#5ECBAE', // Verde Tatame — Jiu-Jitsu, Luta-Livre, Judô, Wrestling · círculo (9,7:1)
+  strikingTag: '#7AB4FF', // Azul Córner — Muay Thai, Boxe, Taekwondo, MMA · losango (8,9:1)
   // Texto
-  textPrimary: '#ECE7DF', // off-white "osso" (15:1)
-  textSecondary: '#A39D94', // metadados, horários, distância (6.9:1)
-  // Status de acesso
-  success: '#3DD68C', // Entrada Gratuita (9.8:1)
-  warning: '#F5B841', // Sob Aprovação (10.4:1)
-  dayUse: '#ECE7DF', // Day Use — chip outline neutro + ícone de ticket
+  textPrimary: '#EDE6DE', // off-white "osso" (15,5:1)
+  textSecondary: '#9DAFB2', // metadados, horários, distância (8,4:1)
+  // Status de acesso / feedback do sistema
+  success: '#8FD67E', // Entrada Gratuita (11:1)
+  warning: '#FFD36B', // Sob Aprovação (13,5:1) — nunca como botão preenchido
+  info: '#8EC9D3',
+  dayUse: '#EDE6DE', // Day Use — chip outline neutro + ícone de ticket
 } as const;
 
 /** Fundos translúcidos para chips/tags (cor do texto = token cheio). */
 export const tints = {
-  primary: 'rgba(255, 122, 46, 0.14)',
-  accent: 'rgba(255, 77, 94, 0.16)',
-  grappling: 'rgba(169, 139, 255, 0.14)',
-  striking: 'rgba(63, 193, 217, 0.14)',
-  success: 'rgba(61, 214, 140, 0.14)',
-  warning: 'rgba(245, 184, 65, 0.14)',
+  primary: 'rgba(240, 179, 74, 0.16)',
+  accent: 'rgba(255, 122, 138, 0.14)',
+  grappling: 'rgba(94, 203, 174, 0.14)',
+  striking: 'rgba(122, 180, 255, 0.14)',
+  success: 'rgba(143, 214, 126, 0.14)',
+  warning: 'rgba(255, 211, 107, 0.14)',
 } as const;
 
 /** Estados de interação por variação tonal (sem cores novas). */
 export const states = {
-  primaryPressed: '#E5651C',
-  primaryDisabled: 'rgba(255, 122, 46, 0.35)',
-  surfacePressed: '#22262A',
-  focusRing: '#FF7A2E',
+  primaryPressed: '#D69A30', // texto escuro segue 7,8:1
+  primaryDisabled: 'rgba(240, 179, 74, 0.35)',
+  surfacePressed: '#122023',
+  focusRing: '#F0B34A',
 } as const;
 
 export type ColorToken = keyof typeof colors;

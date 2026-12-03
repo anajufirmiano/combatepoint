@@ -65,7 +65,7 @@ export function AccessTags({ o }: { o: Pick<Occurrence, 'price_type' | 'price_ce
 }
 
 export function TodayTag() {
-  return <Tag label="Acontecendo hoje" color={colors.onAccent} bg={colors.accent} icon="bolt" />;
+  return <Tag label="Acontecendo hoje" color={colors.onPrimary} bg={colors.primary} icon="bolt" />;
 }
 
 export function StatusTag({ label, tone }: { label: string; tone: 'accent' | 'neutral' }) {
