@@ -143,3 +143,41 @@ async def test_empty_tables_keep_typed_schema(db_env, tmp_path):
     assert str(schema.field("did_check_in").type) == "bool"
     assert str(schema.field("checked_in_at").type) == "timestamp[us, tz=UTC]"
     assert pq.read_metadata(tmp_path / "checkins" / "checkins.parquet").num_rows == 0
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "https://dbc-1.cloud.databricks.com",
+        "https://dbc-1.cloud.databricks.com/",
+        "https://dbc-1.cloud.databricks.com/settings/user/developer/access-tokens?o=123",
+        "dbc-1.cloud.databricks.com",
+    ],
+)
+def test_workspace_host_keeps_only_scheme_and_domain(value):
+    assert sync_databricks.workspace_host(value) == "https://dbc-1.cloud.databricks.com"
+
+
+def test_scripts_import_app_when_run_as_files():
+    """Rodando como arquivo (python scripts/x.py, sem -m e sem PYTHONPATH) acham o pacote app."""
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    scripts = Path(__file__).resolve().parent.parent / "scripts"
+    code = (
+        "import importlib.util, sys\n"
+        "spec = importlib.util.spec_from_file_location('s', sys.argv[1])\n"
+        "spec.loader.exec_module(importlib.util.module_from_spec(spec))\n"
+    )
+    env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+    for script in ("seed_dev.py", "sync_databricks.py"):
+        r = subprocess.run(
+            [sys.executable, "-c", code, str(scripts / script)],
+            cwd=scripts,
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+        assert r.returncode == 0, r.stderr

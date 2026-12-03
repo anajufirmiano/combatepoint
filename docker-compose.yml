@@ -14,8 +14,14 @@ services:
 
   api:
     build: ./backend
-    env_file: ./backend/.env.example
+    # .env.example traz os padrões; backend/.env (fora do Git) sobrescreve, inclusive as
+    # credenciais DATABRICKS_HOST / DATABRICKS_TOKEN / DATABRICKS_VOLUME_PATH.
+    env_file:
+      - path: ./backend/.env.example
+      - path: ./backend/.env
+        required: false
     environment:
+      PYTHONPATH: /app
       DATABASE_URL: postgresql+asyncpg://combatspot:combatspot@db:5432/combatspot
       ENABLE_SCHEDULER: "true"
     ports: ["8000:8000"]
@@ -24,7 +30,10 @@ services:
     command: >
       sh -c "alembic upgrade head &&
              uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
-    volumes: ["./backend/app:/app/app", "uploads:/app/var/uploads"]
+    volumes:
+      - ./backend/app:/app/app
+      - ./backend/scripts:/app/scripts
+      - uploads:/app/var/uploads
 
 volumes:
   pgdata:

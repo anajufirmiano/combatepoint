@@ -1,8 +1,18 @@
 """Popula o banco de desenvolvimento com academias e treinos no Rio de Janeiro.
 
 Uso: uv run python -m scripts.seed_dev
+     docker compose exec api uv run python scripts/seed_dev.py
 Login de todas as contas criadas: senha 'combatspot123'.
 """
+
+import sys
+from pathlib import Path
+
+# Permite rodar como arquivo (python scripts/x.py) além de módulo (python -m scripts.x):
+# a raiz do backend (/app no container) precisa estar no sys.path para "import app".
+_BACKEND_ROOT = str(Path(__file__).resolve().parent.parent)
+if _BACKEND_ROOT not in sys.path:
+    sys.path.insert(0, _BACKEND_ROOT)
 
 import asyncio
 from datetime import date, time, timedelta

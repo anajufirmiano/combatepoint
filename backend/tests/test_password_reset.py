@@ -54,7 +54,9 @@ async def test_forgot_answers_the_same_for_unknown_email(client, debug_codes):
     assert "Se o e-mail estiver cadastrado" in r.json()["detail"]
 
 
-async def test_debug_code_is_hidden_by_default(client):
+async def test_debug_code_is_hidden_by_default(client, monkeypatch):
+    # O padrão do Settings é False; fixa aqui para o teste não depender do .env do container
+    monkeypatch.setattr(settings, "password_reset_debug", False)
     await register(client, "prod@example.com", "athlete")
     r = await client.post(FORGOT, json={"email": "prod@example.com"})
     assert r.status_code == 202 and r.json()["debug_code"] is None
