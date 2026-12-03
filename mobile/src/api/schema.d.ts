@@ -129,6 +129,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/home-gym": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put My Home Gym
+         * @description Academia que o atleta frequenta: uma cadastrada (id) ou só o nome digitado.
+         */
+        put: operations["put_my_home_gym_api_v1_me_home_gym_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/athlete-profile": {
         parameters: {
             query?: never;
@@ -261,6 +281,46 @@ export interface paths {
         };
         /** Nearby Gyms */
         get: operations["nearby_gyms_api_v1_gyms_nearby_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/gyms/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lookup Gyms
+         * @description Público: usado no cadastro do atleta para escolher a academia que frequenta.
+         */
+        get: operations["lookup_gyms_api_v1_gyms_lookup_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/gyms/directory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Gym Directory
+         * @description Aba Academias: busca textual (ignora acentos) e ordem por distância do GPS.
+         */
+        get: operations["gym_directory_api_v1_gyms_directory_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -882,6 +942,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ranking/athletes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Athlete Ranking
+         * @description 10 pts por check-in validado + 5 pts por academia diferente além da primeira.
+         */
+        get: operations["athlete_ranking_api_v1_ranking_athletes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ranking/gyms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Gym Ranking
+         * @description 20 pts por treino livre realizado (com check-in) + 5 pts por check-in recebido.
+         */
+        get: operations["gym_ranking_api_v1_ranking_gyms_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -966,6 +1066,39 @@ export interface components {
             bio: string | null;
             /** Modalities */
             modalities: components["schemas"]["AthleteModalityOut"][];
+        };
+        /** AthleteRankingEntry */
+        AthleteRankingEntry: {
+            /** Position */
+            position: number;
+            /**
+             * Athlete Id
+             * Format: uuid
+             */
+            athlete_id: string;
+            /** Name */
+            name: string;
+            /** Avatar Url */
+            avatar_url?: string | null;
+            /** Home Gym Name */
+            home_gym_name?: string | null;
+            /** Trainings */
+            trainings: number;
+            /** Distinct Gyms */
+            distinct_gyms: number;
+            /** Points */
+            points: number;
+        };
+        /** AthleteRankingOut */
+        AthleteRankingOut: {
+            /**
+             * Period
+             * @enum {string}
+             */
+            period: "month" | "all";
+            /** Entries */
+            entries: components["schemas"]["AthleteRankingEntry"][];
+            me?: components["schemas"]["AthleteRankingEntry"] | null;
         };
         /** AttendanceIn */
         AttendanceIn: {
@@ -1436,6 +1569,59 @@ export interface components {
             /** Modality Ids */
             modality_ids: number[];
         };
+        /** GymDirectoryItem */
+        GymDirectoryItem: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
+            /** Neighborhood */
+            neighborhood: string | null;
+            /** City */
+            city: string;
+            location: components["schemas"]["LatLng"];
+            /** Logo Url */
+            logo_url?: string | null;
+            /** State */
+            state: string;
+            /** Instagram */
+            instagram: string | null;
+            /** Modalities */
+            modalities: components["schemas"]["ModalityBrief"][];
+            /** Distance M */
+            distance_m?: number | null;
+            /**
+             * Open Mat Today
+             * @default false
+             */
+            open_mat_today: boolean;
+            /** Next Occurrence At */
+            next_occurrence_at?: string | null;
+        };
+        /**
+         * GymLookupOut
+         * @description Busca pública (cadastro do atleta): só o necessário para escolher a academia.
+         */
+        GymLookupOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Neighborhood */
+            neighborhood: string | null;
+            /** City */
+            city: string;
+            /** State */
+            state: string;
+        };
         /** GymNearbyOut */
         GymNearbyOut: {
             /**
@@ -1514,6 +1700,41 @@ export interface components {
             /** Modalities */
             modalities: components["schemas"]["ModalityBrief"][];
         };
+        /** GymRankingEntry */
+        GymRankingEntry: {
+            /** Position */
+            position: number;
+            /**
+             * Gym Id
+             * Format: uuid
+             */
+            gym_id: string;
+            /** Name */
+            name: string;
+            /** Neighborhood */
+            neighborhood: string | null;
+            /** City */
+            city: string;
+            /** Logo Url */
+            logo_url?: string | null;
+            /** Open Mats Held */
+            open_mats_held: number;
+            /** Checkins Received */
+            checkins_received: number;
+            /** Points */
+            points: number;
+        };
+        /** GymRankingOut */
+        GymRankingOut: {
+            /**
+             * Period
+             * @enum {string}
+             */
+            period: "month" | "all";
+            /** Entries */
+            entries: components["schemas"]["GymRankingEntry"][];
+            me?: components["schemas"]["GymRankingEntry"] | null;
+        };
         /** GymUpdate */
         GymUpdate: {
             /** Logo Id */
@@ -1556,6 +1777,13 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** HomeGymIn */
+        HomeGymIn: {
+            /** Home Gym Id */
+            home_gym_id?: string | null;
+            /** Home Gym Name */
+            home_gym_name?: string | null;
         };
         /** LatLng */
         LatLng: {
@@ -2039,10 +2267,18 @@ export interface components {
             /** Refresh Token */
             refresh_token: string;
         };
-        /** RegisterIn */
+        /**
+         * RegisterIn
+         * @description Cadastro por perfil.
+         *
+         *     - Atleta: `full_name` obrigatório; academia que frequenta opcional
+         *       (`home_gym_id` de uma academia cadastrada ou `home_gym_name` digitado).
+         *     - Academia / Organizador: `gym` obrigatório (nome, endereço, ponto no mapa,
+         *       modalidades e Instagram); o nome da academia vira o nome da conta.
+         */
         RegisterIn: {
             /** Full Name */
-            full_name: string;
+            full_name?: string | null;
             /**
              * Email
              * Format: email
@@ -2051,6 +2287,11 @@ export interface components {
             /** Password */
             password: string;
             role: components["schemas"]["UserRole"];
+            /** Home Gym Id */
+            home_gym_id?: string | null;
+            /** Home Gym Name */
+            home_gym_name?: string | null;
+            gym?: components["schemas"]["GymCreate"] | null;
         };
         /** ReportIn */
         ReportIn: {
@@ -2177,6 +2418,10 @@ export interface components {
             role: components["schemas"]["UserRole"];
             /** Profile Completed */
             profile_completed: boolean;
+            /** Home Gym Id */
+            home_gym_id?: string | null;
+            /** Home Gym Name */
+            home_gym_name?: string | null;
         };
         /**
          * UserRole
@@ -2421,6 +2666,39 @@ export interface operations {
             };
         };
     };
+    put_my_home_gym_api_v1_me_home_gym_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HomeGymIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_my_athlete_profile_api_v1_me_athlete_profile_get: {
         parameters: {
             query?: never;
@@ -2652,6 +2930,78 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GymNearbyOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    lookup_gyms_api_v1_gyms_lookup_get: {
+        parameters: {
+            query: {
+                q: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GymLookupOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    gym_directory_api_v1_gyms_directory_get: {
+        parameters: {
+            query?: {
+                /** @description Nome, bairro ou cidade */
+                q?: string | null;
+                lat?: number | null;
+                lng?: number | null;
+                sort?: "distance" | "name";
+                modality_id?: number | null;
+                favorites?: boolean;
+                tz?: string;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GymDirectoryItem"][];
                 };
             };
             /** @description Validation Error */
@@ -4163,6 +4513,70 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    athlete_ranking_api_v1_ranking_athletes_get: {
+        parameters: {
+            query?: {
+                period?: "month" | "all";
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AthleteRankingOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    gym_ranking_api_v1_ranking_gyms_get: {
+        parameters: {
+            query?: {
+                period?: "month" | "all";
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GymRankingOut"];
+                };
             };
             /** @description Validation Error */
             422: {

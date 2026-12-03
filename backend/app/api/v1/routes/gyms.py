@@ -1,11 +1,20 @@
 import uuid
+from typing import Literal
+from zoneinfo import available_timezones
 
-from fastapi import APIRouter, Query, status
+from fastapi import APIRouter, HTTPException, Query, status
 
 from app.core.config import settings
 from app.core.deps import DB, CurrentUser, GymUser
 from app.schemas.event import EventCreate, EventOut
-from app.schemas.gym import GymCreate, GymNearbyOut, GymOut, GymUpdate
+from app.schemas.gym import (
+    GymCreate,
+    GymDirectoryItem,
+    GymLookupOut,
+    GymNearbyOut,
+    GymOut,
+    GymUpdate,
+)
 from app.services import events, gyms
 
 router = APIRouter(prefix="/gyms", tags=["gyms"])
@@ -29,6 +38,49 @@ async def nearby_gyms(
 ):
     return await gyms.nearby(
         db, lat=lat, lng=lng, radius_m=radius_km * 1000, q=q, modality_id=modality_id, limit=limit
+    )
+
+
+@router.get("/lookup", response_model=list[GymLookupOut])
+async def lookup_gyms(
+    db: DB,
+    q: str = Query(min_length=2, max_length=80),
+    limit: int = Query(10, ge=1, le=20),
+):
+    """Público: usado no cadastro do atleta para escolher a academia que frequenta."""
+    return await gyms.lookup(db, q.strip(), limit)
+
+
+@router.get("/directory", response_model=list[GymDirectoryItem])
+async def gym_directory(
+    db: DB,
+    viewer: CurrentUser,
+    q: str | None = Query(None, max_length=80, description="Nome, bairro ou cidade"),
+    lat: float | None = Query(None, ge=-90, le=90),
+    lng: float | None = Query(None, ge=-180, le=180),
+    sort: Literal["distance", "name"] = "distance",
+    modality_id: int | None = None,
+    favorites: bool = False,
+    tz: str = settings.default_timezone,
+    limit: int = Query(30, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+):
+    """Aba Academias: busca textual (ignora acentos) e ordem por distância do GPS."""
+    if tz not in available_timezones():
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Fuso horário inválido")
+    q = (q or "").strip() or None
+    return await gyms.directory(
+        db,
+        viewer=viewer,
+        q=q,
+        lat=lat,
+        lng=lng,
+        sort=sort,
+        modality_id=modality_id,
+        favorites=favorites,
+        tz=tz,
+        limit=limit,
+        offset=offset,
     )
 
 

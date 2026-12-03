@@ -15,6 +15,11 @@ class User(UUIDPkMixin, TimestampMixin, Base):
     email: Mapped[str] = mapped_column(CITEXT, unique=True, nullable=False)
     # Nome informado no cadastro (contas antigas não têm)
     full_name: Mapped[str | None] = mapped_column(Text)
+    # Atleta: academia que frequenta (cadastrada no app) ou só o nome digitado
+    home_gym_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("gyms.id", ondelete="SET NULL", use_alter=True), index=True
+    )
+    home_gym_name: Mapped[str | None] = mapped_column(Text)
     password_hash: Mapped[str] = mapped_column(Text, nullable=False)
     role: Mapped[UserRole] = mapped_column(pg_enum(UserRole, "user_role"), nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
@@ -23,7 +28,9 @@ class User(UUIDPkMixin, TimestampMixin, Base):
     athlete_profile: Mapped["AthleteProfile | None"] = relationship(  # noqa: F821
         back_populates="user", uselist=False, lazy="raise"
     )
-    gyms: Mapped[list["Gym"]] = relationship(back_populates="owner", lazy="raise")  # noqa: F821
+    gyms: Mapped[list["Gym"]] = relationship(  # noqa: F821
+        back_populates="owner", lazy="raise", foreign_keys="Gym.owner_user_id"
+    )
 
 
 class RefreshToken(UUIDPkMixin, CreatedAtMixin, Base):

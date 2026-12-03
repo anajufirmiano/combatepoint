@@ -1,14 +1,20 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { Controller, useForm } from 'react-hook-form';
+import { useEffect, useState } from 'react';
+import { type Control, Controller, useController, useForm, useWatch } from 'react-hook-form';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { api, errorMessage } from '@/api/client';
+import { useModalities } from '@/api/queries';
+import type { LatLng } from '@/api/types';
+import { HomeGymPicker } from '@/components/gym-picker';
 import { Icon, type IconName } from '@/components/icon';
+import { LocationPicker } from '@/components/location-picker';
+import { ModalityChips } from '@/components/modality-picker';
 import { Text } from '@/components/text';
-import { Button, TextField, TextLink } from '@/components/ui';
-import { type RegisterValues, registerSchema } from '@/lib/auth-forms';
+import { Button, Loading, SectionTitle, TextField, TextLink } from '@/components/ui';
+import { FALLBACK_LOCATION, useCurrentLocation } from '@/hooks/use-location';
+import { type RegisterValues, registerBody, registerSchema } from '@/lib/auth-forms';
 import { colors, font, radius, spacing, tints } from '@/lib/theme';
 import { useSession } from '@/stores/session';
 
@@ -32,13 +38,29 @@ export default function Register() {
   const [error, setError] = useState<string | null>(null);
   const { control, handleSubmit, formState } = useForm<RegisterValues>({
     resolver: zodResolver(registerSchema),
-    defaultValues: { role: 'athlete', full_name: '', email: '', password: '', confirm: '' },
+    defaultValues: {
+      role: 'athlete',
+      full_name: '',
+      gym_name: '',
+      street: '',
+      number: '',
+      neighborhood: '',
+      city: '',
+      state: '',
+      modality_ids: [],
+      instagram: '',
+      email: '',
+      password: '',
+      confirm: '',
+    },
   });
+  const role = useWatch({ control, name: 'role' });
 
-  const onSubmit = handleSubmit(async ({ confirm: _confirm, ...values }) => {
+  const onSubmit = handleSubmit(async (values) => {
     setError(null);
     try {
-      const { data, error: apiError } = await api.POST('/api/v1/auth/register', { body: values });
+      const body = registerBody(values, values.location ?? FALLBACK_LOCATION);
+      const { data, error: apiError } = await api.POST('/api/v1/auth/register', { body });
       if (!data) throw apiError;
       await signIn(data); // conta criada já entra; o layout leva para o onboarding
     } catch (e) {
@@ -77,21 +99,33 @@ export default function Register() {
             </View>
           )}
         />
-        <Controller
-          control={control}
-          name="full_name"
-          render={({ field, fieldState }) => (
-            <TextField
-              label="Nome completo"
-              autoCapitalize="words"
-              autoComplete="name"
-              textContentType="name"
-              value={field.value}
-              onChangeText={field.onChange}
-              error={fieldState.error?.message}
+        {role === 'athlete' ? (
+          <>
+            <Controller
+              control={control}
+              name="full_name"
+              render={({ field, fieldState }) => (
+                <TextField
+                  label="Nome completo"
+                  autoCapitalize="words"
+                  autoComplete="name"
+                  textContentType="name"
+                  value={field.value}
+                  onChangeText={field.onChange}
+                  error={fieldState.error?.message}
+                />
+              )}
             />
-          )}
-        />
+            <Controller
+              control={control}
+              name="home_gym"
+              render={({ field }) => <HomeGymPicker value={field.value} onChange={field.onChange} />}
+            />
+          </>
+        ) : (
+          <GymFields control={control} />
+        )}
+        {role === 'gym' ? <SectionTitle>Acesso</SectionTitle> : null}
         <Controller
           control={control}
           name="email"
@@ -150,7 +184,82 @@ export default function Register() {
   );
 }
 
+type Field = 'gym_name' | 'street' | 'number' | 'neighborhood' | 'city' | 'state' | 'instagram';
+
+/** Perfil Academia / Organizador: nome, endereço, ponto no mapa, modalidades e Instagram. */
+function GymFields({ control }: { control: Control<RegisterValues> }) {
+  const modalities = useModalities();
+  const { location, ready } = useCurrentLocation();
+  const { field: point } = useController({ control, name: 'location' });
+  const [picked, setPicked] = useState(false);
+  const setPoint = point.onChange;
+  // Até a pessoa mexer no pino, o ponto acompanha o GPS
+  const { lat, lng } = location;
+  useEffect(() => {
+    if (!picked) setPoint({ lat, lng });
+  }, [picked, lat, lng, setPoint]);
+
+  const field = (name: Field, label: string, extra?: object) => (
+    <Controller
+      control={control}
+      name={name}
+      render={({ field: f, fieldState }) => (
+        <TextField label={label} value={f.value} onChangeText={f.onChange} error={fieldState.error?.message} {...extra} />
+      )}
+    />
+  );
+
+  return (
+    <>
+      {field('gym_name', 'Nome da Academia', { autoCapitalize: 'words' })}
+      <SectionTitle>Endereço</SectionTitle>
+      <View style={styles.row}>
+        <View style={{ flex: 3 }}>{field('street', 'Rua')}</View>
+        <View style={{ flex: 1 }}>{field('number', 'Número', { keyboardType: 'number-pad' })}</View>
+      </View>
+      {field('neighborhood', 'Bairro', { autoCapitalize: 'words' })}
+      <View style={styles.row}>
+        <View style={{ flex: 3 }}>{field('city', 'Cidade', { autoCapitalize: 'words' })}</View>
+        <View style={{ flex: 1 }}>{field('state', 'UF', { autoCapitalize: 'characters', maxLength: 2 })}</View>
+      </View>
+      <LocationPicker
+        value={point.value ?? null}
+        fallback={location}
+        ready={ready}
+        onChange={(p: LatLng) => {
+          setPicked(true);
+          point.onChange(p);
+        }}
+      />
+
+      <SectionTitle>Modalidades oferecidas</SectionTitle>
+      <Controller
+        control={control}
+        name="modality_ids"
+        render={({ field: f, fieldState }) => (
+          <View style={{ gap: spacing.xs }}>
+            {modalities.data ? (
+              <ModalityChips modalities={modalities.data} selected={f.value ?? []} onChange={f.onChange} />
+            ) : (
+              <Loading />
+            )}
+            {fieldState.error ? <Text style={styles.error}>{fieldState.error.message}</Text> : null}
+          </View>
+        )}
+      />
+
+      <SectionTitle>Instagram</SectionTitle>
+      {field('instagram', 'Instagram da academia', {
+        autoCapitalize: 'none',
+        autoCorrect: false,
+        placeholder: '@usuario',
+      })}
+    </>
+  );
+}
+
 const styles = StyleSheet.create({
+  row: { flexDirection: 'row', gap: spacing.md },
   container: { padding: spacing.xl, gap: spacing.lg },
   role: {
     flexDirection: 'row',

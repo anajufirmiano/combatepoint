@@ -1,23 +1,66 @@
 import uuid
 
-from pydantic import BaseModel, EmailStr, Field, field_validator
+from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
 
 from app.models.enums import UserRole
+from app.schemas.gym import GymCreate
+
+
+def _squash(v: str | None) -> str | None:
+    if v is None:
+        return None
+    v = " ".join(v.split())
+    return v or None
 
 
 class RegisterIn(BaseModel):
-    full_name: str = Field(min_length=2, max_length=120)
+    """Cadastro por perfil.
+
+    - Atleta: `full_name` obrigatório; academia que frequenta opcional
+      (`home_gym_id` de uma academia cadastrada ou `home_gym_name` digitado).
+    - Academia / Organizador: `gym` obrigatório (nome, endereço, ponto no mapa,
+      modalidades e Instagram); o nome da academia vira o nome da conta.
+    """
+
+    full_name: str | None = Field(default=None, max_length=120)
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)
     role: UserRole
+    home_gym_id: uuid.UUID | None = None
+    home_gym_name: str | None = Field(default=None, max_length=120)
+    gym: GymCreate | None = None
 
-    @field_validator("full_name")
+    @field_validator("full_name", "home_gym_name")
     @classmethod
-    def _strip_name(cls, v: str) -> str:
-        v = " ".join(v.split())
-        if len(v) < 2:
-            raise ValueError("Informe seu nome")
-        return v
+    def _strip(cls, v: str | None) -> str | None:
+        return _squash(v)
+
+    @model_validator(mode="after")
+    def _by_role(self):
+        if self.role == UserRole.ATHLETE:
+            if not self.full_name or len(self.full_name) < 2:
+                raise ValueError("Informe seu nome")
+            if self.gym is not None:
+                raise ValueError("Dados de academia só valem para o perfil Academia")
+            if self.home_gym_id is not None:
+                self.home_gym_name = None
+        else:
+            if self.gym is None:
+                raise ValueError("Informe os dados da academia")
+            self.full_name = _squash(self.gym.name)
+            self.home_gym_id = None
+            self.home_gym_name = None
+        return self
+
+
+class HomeGymIn(BaseModel):
+    home_gym_id: uuid.UUID | None = None
+    home_gym_name: str | None = Field(default=None, max_length=120)
+
+    @field_validator("home_gym_name")
+    @classmethod
+    def _strip(cls, v: str | None) -> str | None:
+        return _squash(v)
 
 
 class LoginIn(BaseModel):
@@ -58,6 +101,9 @@ class UserOut(BaseModel):
     full_name: str | None = None
     role: UserRole
     profile_completed: bool
+    home_gym_id: uuid.UUID | None = None
+    # Nome da academia cadastrada ou o nome digitado pelo atleta
+    home_gym_name: str | None = None
 
 
 class AuthOut(TokenPair):

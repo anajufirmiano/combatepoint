@@ -4,18 +4,24 @@ import { FloatingTabBar, type TabSpec } from '@/components/tab-bar';
 import { colors } from '@/lib/theme';
 import { useSession } from '@/stores/session';
 
+/**
+ * No máximo 5 abas por perfil. "Meus treinos" fica dentro da Agenda,
+ * Favoritas é um filtro de Academias e Configurações abre pela engrenagem
+ * do Perfil. A academia vê a própria agenda no Painel.
+ */
 const ATHLETE_TABS: TabSpec[] = [
   { name: 'index', label: 'Mapa', icon: 'map' },
   { name: 'agenda', label: 'Agenda', icon: 'calendar' },
-  { name: 'trainings', label: 'Treinos', icon: 'fight' },
-  { name: 'favorites', label: 'Favoritos', icon: 'heart', iconActive: 'heartFill' },
+  { name: 'academias', label: 'Academias', icon: 'gym' },
+  { name: 'ranking', label: 'Ranking', icon: 'trophy' },
   { name: 'profile', label: 'Perfil', icon: 'person' },
 ];
 
 const GYM_TABS: TabSpec[] = [
   { name: 'dashboard', label: 'Painel', icon: 'dashboard' },
   { name: 'index', label: 'Mapa', icon: 'map' },
-  { name: 'agenda', label: 'Agenda', icon: 'calendar' },
+  { name: 'academias', label: 'Academias', icon: 'gym' },
+  { name: 'ranking', label: 'Ranking', icon: 'trophy' },
   { name: 'profile', label: 'Perfil', icon: 'person' },
 ];
 
@@ -35,9 +41,9 @@ export default function TabsLayout() {
       screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.background } }}>
       <Tabs.Screen name="dashboard" options={hide('dashboard')} />
       <Tabs.Screen name="index" />
-      <Tabs.Screen name="agenda" />
-      <Tabs.Screen name="trainings" options={hide('trainings')} />
-      <Tabs.Screen name="favorites" options={hide('favorites')} />
+      <Tabs.Screen name="agenda" options={hide('agenda')} />
+      <Tabs.Screen name="academias" />
+      <Tabs.Screen name="ranking" />
       <Tabs.Screen name="profile" />
     </Tabs>
   );

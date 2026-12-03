@@ -105,7 +105,8 @@ async def test_delete_gym_account_cascades(client, gym_owner, db):
         "/api/v1/me/delete", headers=auth(gym_owner), json={"password": "senha-forte-123"}
     )
     assert r.status_code == 204
-    assert await db.scalar(select(func.count()).select_from(Gym)) == 0
+    # Sobra só a academia criada no cadastro da outra conta
+    assert await db.scalar(select(func.count()).select_from(Gym)) == 1
     assert await db.scalar(select(func.count()).select_from(Event)) == 0
     assert await db.scalar(select(func.count()).select_from(User)) == 1
     assert other

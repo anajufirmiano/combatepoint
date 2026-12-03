@@ -47,3 +47,13 @@ export function formatAddress(g: Pick<Gym, 'street' | 'number' | 'neighborhood' 
   const street = [g.street, g.number].filter(Boolean).join(', ');
   return [street, g.neighborhood, `${g.city}/${g.state}`].filter(Boolean).join(' · ');
 }
+
+/** Link do perfil no Instagram a partir do usuário salvo ("@academia" ou "academia"). */
+export function instagramUrl(user: string): string {
+  return `https://instagram.com/${user.replace(/^@+/, '')}`;
+}
+
+/** "Manilha · Itaboraí" (bairro e cidade, o que existir). */
+export function formatPlace(g: { neighborhood?: string | null; city: string }): string {
+  return [g.neighborhood, g.city].filter(Boolean).join(' · ');
+}

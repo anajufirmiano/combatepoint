@@ -1,19 +1,28 @@
 import Constants from 'expo-constants';
-import { type Href, Link } from 'expo-router';
+import { type Href, Link, router } from 'expo-router';
+import type { ReactNode } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { API_URL } from '@/api/config';
 import { Icon, type IconName } from '@/components/icon';
 import { APP_NAME } from '@/components/logo';
 import { Text } from '@/components/text';
-import { SectionTitle } from '@/components/ui';
+import { Button } from '@/components/ui';
 import { signOutAndUnregister } from '@/lib/sign-out';
-import { colors, fonts, radius, spacing } from '@/lib/theme';
+import { colors, fonts, radius, spacing, states, tints } from '@/lib/theme';
 import { useSession } from '@/stores/session';
 
+/**
+ * Configurações em três cartões: Perfil / Academia · Localização e
+ * notificações · Segurança e conta. Grid de 8 pt: todo cartão tem padding 16,
+ * a ação principal ocupa a largura toda e as linhas têm 48 pt de toque, com
+ * ícone, texto e seta distribuídos em space-between. Nada encosta na borda.
+ */
 export default function Settings() {
   const user = useSession((s) => s.user);
   const isGym = user?.role === 'gym';
+  const initial = (user?.full_name ?? user?.email ?? '?').trim().charAt(0).toUpperCase();
 
   const confirmSignOut = () =>
     Alert.alert('Sair da conta?', undefined, [
@@ -22,43 +31,93 @@ export default function Settings() {
     ]);
 
   return (
-    <ScrollView contentContainerStyle={styles.container}>
-      <SectionTitle>Perfil</SectionTitle>
-      <View style={styles.group}>
-        {isGym ? (
-          <Item icon="shield" label="Editar academia" detail="Nome, logo, endereço, contatos e regras" href="/settings/gym" />
-        ) : (
-          <Item icon="person" label="Editar perfil" detail="Nome, foto, cidade, peso e graduações" href="/settings/profile" />
-        )}
-      </View>
-
-      <SectionTitle>Avisos</SectionTitle>
-      <View style={styles.group}>
-        <Item icon="bell" label="Caixa de avisos" href="/notifications" />
-        {isGym ? null : (
-          <Item icon="pin" label="Áreas de alerta" detail="Receba aviso de treino novo perto de você" href="/settings/areas" />
-        )}
-      </View>
-
-      <SectionTitle>Conta</SectionTitle>
-      <View style={styles.group}>
-        <View style={styles.item}>
-          <Icon name="person" size={20} color={colors.textSecondary} />
-          <View style={{ flex: 1 }}>
-            <Text style={styles.label}>{user?.email}</Text>
-            <Text style={styles.detail}>{isGym ? 'Conta de academia' : 'Conta de atleta'}</Text>
+    <SafeAreaView edges={['bottom']} style={styles.safe}>
+      <ScrollView contentContainerStyle={styles.container}>
+        <Group title={isGym ? 'Academia' : 'Perfil'} icon={isGym ? 'gym' : 'person'}>
+          <View style={styles.account} accessibilityLabel={`Conta: ${user?.full_name ?? ''} ${user?.email ?? ''}`}>
+            <View style={styles.avatar}>
+              <Text style={styles.avatarText}>{initial}</Text>
+            </View>
+            <View style={styles.accountText}>
+              <Text style={styles.label} numberOfLines={1}>
+                {user?.full_name ?? 'Sem nome'}
+              </Text>
+              <Text style={styles.detail} numberOfLines={1}>
+                {user?.email}
+              </Text>
+            </View>
+            <View style={styles.roleBadge}>
+              <Text style={styles.roleText}>{isGym ? 'Academia' : 'Atleta'}</Text>
+            </View>
           </View>
-        </View>
-        <Item icon="block" label="Bloqueados" href="/settings/blocked" />
-        <Item icon="logout" label="Sair" onPress={confirmSignOut} />
-        <Item icon="trash" label="Excluir conta" danger href="/settings/delete-account" />
-      </View>
+          <Button
+            title={isGym ? 'Editar academia' : 'Editar perfil'}
+            variant="secondary"
+            onPress={() => router.push(isGym ? '/settings/gym' : '/settings/profile')}
+          />
+          {isGym ? null : (
+            <Rows>
+              <Item
+                icon="gym"
+                label="Academia que frequenta"
+                detail={user?.home_gym_name ?? 'Aparece ao seu lado no ranking'}
+                href="/settings/home-gym"
+              />
+            </Rows>
+          )}
+        </Group>
 
-      <Text style={styles.footer}>
-        {APP_NAME} {Constants.expoConfig?.version ?? ''}
-        {__DEV__ ? `\nAPI: ${API_URL}` : ''}
-      </Text>
-    </ScrollView>
+        <Group title="Localização e notificações" icon="pin">
+          <Rows>
+            {isGym ? null : (
+              <Item icon="locate" label="Áreas de alerta" detail="Aviso de treino novo perto de você" href="/settings/areas" />
+            )}
+            <Item icon="bell" label="Caixa de avisos" detail="Presenças, cancelamentos e lembretes" href="/notifications" />
+          </Rows>
+        </Group>
+
+        <Group title="Segurança e conta" icon="lock">
+          <Rows>
+            <Item icon="block" label="Bloqueados" detail="Quem não vê você nem suas fotos" href="/settings/blocked" />
+            <Item icon="trash" label="Excluir conta" detail="Apaga seus dados de vez" danger href="/settings/delete-account" />
+          </Rows>
+          <Button title="Sair da conta" variant="secondary" onPress={confirmSignOut} />
+          <Text style={styles.versionText}>
+            {APP_NAME} {Constants.expoConfig?.version ?? ''}
+            {__DEV__ ? ` · API: ${API_URL}` : ''}
+          </Text>
+        </Group>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+/** Cartão de seção: padding 16 em volta e 16 entre blocos (título, ação, linhas). */
+function Group({ title, icon, children }: { title: string; icon: IconName; children: ReactNode }) {
+  return (
+    <View style={styles.group}>
+      <View style={styles.groupHeader}>
+        <Icon name={icon} size={16} color={colors.primary} />
+        <Text style={styles.groupTitle} accessibilityRole="header">
+          {title}
+        </Text>
+      </View>
+      {children}
+    </View>
+  );
+}
+
+/** Lista de linhas com divisória entre elas (não nas pontas). */
+function Rows({ children }: { children: ReactNode }) {
+  const items = (Array.isArray(children) ? children : [children]).filter(Boolean);
+  return (
+    <View>
+      {items.map((child, i) => (
+        <View key={i} style={i > 0 ? styles.divider : undefined}>
+          {child}
+        </View>
+      ))}
+    </View>
   );
 }
 
@@ -81,12 +140,23 @@ function Item({
   const content = (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={label}
       onPress={onPress}
-      style={({ pressed }) => [styles.item, pressed && { backgroundColor: colors.surfaceElevated }]}>
-      <Icon name={icon} size={20} color={danger ? colors.accent : colors.textSecondary} />
-      <View style={{ flex: 1 }}>
-        <Text style={[styles.label, { color }]}>{label}</Text>
-        {detail ? <Text style={styles.detail}>{detail}</Text> : null}
+      style={({ pressed }) => [styles.item, pressed && { backgroundColor: states.surfacePressed }]}>
+      <View style={styles.itemLead}>
+        <View style={[styles.itemIcon, danger && { backgroundColor: tints.accent }]}>
+          <Icon name={icon} size={18} color={danger ? colors.accent : colors.textSecondary} />
+        </View>
+        <View style={styles.itemText}>
+          <Text style={[styles.label, { color }]} numberOfLines={1}>
+            {label}
+          </Text>
+          {detail ? (
+            <Text style={styles.detail} numberOfLines={1}>
+              {detail}
+            </Text>
+          ) : null}
+        </View>
       </View>
       {href ? <Icon name="chevron" size={16} color={colors.borderStrong} /> : null}
     </Pressable>
@@ -100,25 +170,74 @@ function Item({
   );
 }
 
+const ICON_BOX = 32; // 4 × 8
+const PAD = spacing.lg; // 16: respiro interno de todos os cartões
+
 const styles = StyleSheet.create({
-  container: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xxl * 2 },
+  safe: { flex: 1, backgroundColor: colors.background },
+  container: { padding: PAD, gap: spacing.xl, paddingBottom: spacing.xxl * 2 },
   group: {
+    padding: PAD,
+    gap: PAD,
     borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,
-    overflow: 'hidden',
   },
+  groupHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 24 },
+  groupTitle: {
+    fontFamily: fonts.bodySemi,
+    fontSize: 12,
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+    color: colors.textSecondary,
+  },
+  account: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 48 },
+  accountText: { flex: 1, gap: 2 },
+  avatar: {
+    width: 48,
+    height: 48,
+    borderRadius: radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: tints.primary,
+    borderWidth: 1,
+    borderColor: colors.primary,
+  },
+  avatarText: { fontFamily: fonts.display, fontSize: 20, color: colors.primary },
+  roleBadge: {
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+  },
+  roleText: { fontFamily: fonts.bodySemi, fontSize: 11, letterSpacing: 0.4, color: colors.textSecondary },
+  divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  // A linha fica no mesmo eixo do resto do cartão (16 da borda); o destaque ao
+  // tocar avança 8 para dentro do respiro, sem encostar na borda.
   item: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
     gap: spacing.md,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md + 2,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
+    minHeight: 56,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.sm,
+    marginHorizontal: -spacing.sm,
+    borderRadius: radius.sm,
   },
+  itemLead: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  itemIcon: {
+    width: ICON_BOX,
+    height: ICON_BOX,
+    borderRadius: radius.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surfaceElevated,
+  },
+  itemText: { flex: 1, gap: 2 },
   label: { fontFamily: fonts.bodySemi, fontSize: 15, color: colors.textPrimary },
   detail: { fontFamily: fonts.body, fontSize: 13, color: colors.textSecondary },
-  footer: { color: colors.borderStrong, fontSize: 12, textAlign: 'center', marginTop: spacing.lg },
+  versionText: { fontFamily: fonts.body, fontSize: 12, color: colors.textSecondary, textAlign: 'center' },
 });

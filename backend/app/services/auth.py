@@ -21,12 +21,14 @@ from app.schemas.auth import (
     AuthOut,
     ForgotPasswordIn,
     ForgotPasswordOut,
+    HomeGymIn,
     LoginIn,
     RegisterIn,
     ResetPasswordIn,
     TokenPair,
     UserOut,
 )
+from app.services import gyms
 from app.services.mailer import send_email
 
 
@@ -39,13 +41,32 @@ async def profile_completed(db: AsyncSession, user: User) -> bool:
 
 
 async def user_out(db: AsyncSession, user: User) -> UserOut:
+    home_gym_name = user.home_gym_name
+    if user.home_gym_id is not None:
+        home_gym_name = await db.scalar(select(Gym.name).where(Gym.id == user.home_gym_id))
     return UserOut(
         id=user.id,
         email=user.email,
         full_name=user.full_name,
         role=user.role,
         profile_completed=await profile_completed(db, user),
+        home_gym_id=user.home_gym_id,
+        home_gym_name=home_gym_name,
     )
+
+
+async def _check_gym_exists(db: AsyncSession, gym_id) -> None:
+    if not await db.scalar(select(exists().where(Gym.id == gym_id))):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Academia não encontrada")
+
+
+async def set_home_gym(db: AsyncSession, user: User, data: HomeGymIn) -> UserOut:
+    if data.home_gym_id is not None:
+        await _check_gym_exists(db, data.home_gym_id)
+    user.home_gym_id = data.home_gym_id
+    user.home_gym_name = None if data.home_gym_id else data.home_gym_name
+    await db.commit()
+    return await user_out(db, user)
 
 
 async def _issue_tokens(db: AsyncSession, user: User) -> TokenPair:
@@ -68,14 +89,21 @@ async def register(db: AsyncSession, data: RegisterIn) -> AuthOut:
     taken = await db.scalar(select(exists().where(User.email == data.email)))
     if taken:
         raise HTTPException(status.HTTP_409_CONFLICT, "E-mail já cadastrado")
+    if data.home_gym_id is not None:
+        await _check_gym_exists(db, data.home_gym_id)
     user = User(
         email=data.email,
         full_name=data.full_name,
         password_hash=hash_password(data.password),
         role=data.role,
+        home_gym_id=data.home_gym_id,
+        home_gym_name=data.home_gym_name,
     )
     db.add(user)
     await db.flush()
+    if data.gym is not None:
+        # Conta e academia nascem juntas: se a academia falhar, nada é gravado
+        await gyms.create_gym(db, user, data.gym, commit=False)
     tokens = await _issue_tokens(db, user)
     await db.commit()
     return AuthOut(**tokens.model_dump(), user=await user_out(db, user))

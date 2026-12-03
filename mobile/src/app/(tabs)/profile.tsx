@@ -1,14 +1,16 @@
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { useAthleteProfile, useMyGyms } from '@/api/queries';
+import { Icon } from '@/components/icon';
+import { InboxButton } from '@/components/inbox-button';
 import { TabScreen } from '@/components/screen';
 import { FamilyTag, familyOf } from '@/components/tags';
 import { Text } from '@/components/text';
 import { Badge, Button, Card, Loading, SectionTitle } from '@/components/ui';
 import { formatAddress, formatExperience } from '@/lib/format';
-import { colors, font, fonts, radius, spacing, TAB_BAR_CLEARANCE } from '@/lib/theme';
+import { colors, font, fonts, radius, spacing, states, TAB_BAR_CLEARANCE } from '@/lib/theme';
 import { useSession } from '@/stores/session';
 
 export default function Profile() {
@@ -16,14 +18,27 @@ export default function Profile() {
   const isGym = useSession((s) => s.user?.role === 'gym');
 
   return (
-    <TabScreen title="Perfil">
+    <TabScreen
+      title="Perfil"
+      right={
+        <View style={styles.actions}>
+          <InboxButton />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Configurações"
+            hitSlop={4}
+            onPress={() => router.push('/settings')}
+            style={({ pressed }) => [styles.gear, pressed && { backgroundColor: states.surfacePressed }]}>
+            <Icon name="settings" size={22} />
+          </Pressable>
+        </View>
+      }>
       <ScrollView contentContainerStyle={styles.container}>
         {isGym ? <GymSummary /> : <AthleteSummary />}
         <Button
           title={isGym ? 'Editar academia' : 'Editar perfil'}
           onPress={() => router.push(isGym ? '/settings/gym' : '/settings/profile')}
         />
-        <Button title="Configurações" variant="secondary" onPress={() => router.push('/settings')} />
       </ScrollView>
     </TabScreen>
   );
@@ -96,6 +111,18 @@ function GymSummary() {
 }
 
 const styles = StyleSheet.create({
+  actions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  // Mesmo tamanho do sino (44 pt) para os dois botões do cabeçalho ficarem em esquadro
+  gear: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surfaceElevated,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
   container: { padding: spacing.lg, gap: spacing.lg, paddingBottom: TAB_BAR_CLEARANCE },
   head: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
   picture: {

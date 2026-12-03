@@ -28,7 +28,7 @@ async def test_register_saves_full_name_and_requires_it(client):
     assert tokens["user"]["full_name"] == "Pessoa Teste"
     r = await client.post(
         "/api/v1/auth/register",
-        json={"email": "semnome@example.com", "password": "senha-forte-123", "role": "gym"},
+        json={"email": "semnome@example.com", "password": "senha-forte-123", "role": "athlete"},
     )
     assert r.status_code == 422
     r = await client.post(
@@ -37,7 +37,7 @@ async def test_register_saves_full_name_and_requires_it(client):
             "full_name": "  Ana   Júlia  ",
             "email": "espaco@example.com",
             "password": "senha-forte-123",
-            "role": "gym",
+            "role": "athlete",
         },
     )
     assert r.status_code == 201
