@@ -68,6 +68,48 @@ Backup rápido do banco:
 docker compose -f docker-compose.prod.yml exec db pg_dump -U combatepoint combatepoint > backup.sql
 ```
 
+## Exportação para o Databricks
+
+`backend/scripts/sync_databricks.py` lê o banco e envia um `.parquet` por tabela para um
+Volume do Unity Catalog, pela API do Databricks (só HTTPS de saída; o banco continua fechado).
+
+| Arquivo no Volume | Origem |
+| --- | --- |
+| `users/` | `users` sem `password_hash` e sem e-mail |
+| `athletes/`, `athlete_modalities/` | `athlete_profiles` (casa em `home_latitude`/`home_longitude`) e modalidades/graduação |
+| `gyms/` | `gyms` com `latitude`/`longitude` (`ST_Y`/`ST_X`) e lista de modalidades, sem `pix_key` |
+| `open_mats/`, `open_mat_occurrences/` | `events` e `event_occurrences`, sem o código do QR de check-in |
+| `checkins/` | `attendances` (presenças; `did_check_in` indica check-in feito) |
+| `photo_wall/` | `gallery_photos` + `media_assets` (mural de fotos) |
+| `modalities/`, `modality_ranks/` | catálogos |
+
+Cada arquivo fica em `<volume>/<tabela>/<tabela>.parquet`, é sobrescrito a cada execução e traz
+a coluna `_exported_at`. Tokens (refresh, push, redefinição de senha) não são exportados.
+
+Antes da primeira execução, crie o Volume no Databricks (SQL):
+
+```sql
+CREATE SCHEMA IF NOT EXISTS workspace.combatepoint;
+CREATE VOLUME IF NOT EXISTS workspace.combatepoint.landing;
+```
+
+No computador (usa a `DATABASE_URL` e as variáveis `DATABRICKS_*` do `backend/.env`):
+
+```bash
+cd backend
+uv run --env-file .env --group databricks python -m scripts.sync_databricks
+uv run --env-file .env --group databricks python -m scripts.sync_databricks --dry-run var/export  # só grava local
+uv run --env-file .env --group databricks python -m scripts.sync_databricks --tables gyms checkins
+```
+
+Na VPS (preencha `DATABRICKS_HOST` e `DATABRICKS_TOKEN` no `backend/.env.prod`):
+
+```bash
+docker compose --env-file backend/.env.prod -f docker-compose.prod.yml run --rm databricks-sync
+```
+
+No Databricks, leia com `SELECT * FROM read_files('/Volumes/workspace/combatepoint/landing/gyms/')`.
+
 ## Rodando o app
 
 Veja [mobile/README.md](mobile/README.md). Resumo: suba o backend, depois

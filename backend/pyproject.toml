@@ -27,6 +27,14 @@ dev = [
     "ruff>=0.8",
     "moto[s3,server]>=5.0",
 ]
+# Exportação para o Databricks (scripts/sync_databricks.py). Fica fora da imagem
+# da API: rode com `uv run --group databricks python -m scripts.sync_databricks`.
+databricks = [
+    "databricks-sdk>=0.72",
+    "pandas>=2.2",
+    "pyarrow>=18.0",
+    "psycopg[binary]>=3.2",
+]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
