@@ -1,6 +1,8 @@
 import { z } from 'zod';
 
-import type { LatLng, OpenMatTag, RegisterIn } from '@/api/types';
+import type { LatLng, RegisterIn } from '@/api/types';
+import { ageFromText, parseBirthDate } from '@/lib/grading';
+import { type VisitorFeeValue, feeAmountError, feeToBody } from '@/lib/visitor-fee';
 import { emailSchema, passwordSchema } from '@/lib/forms';
 
 const confirm = z.string().min(1, 'Repita a senha');
@@ -53,8 +55,11 @@ export const registerSchema = z
     instagram: instagramSchema,
     whatsapp: z.string().trim().max(30, 'Número muito longo').optional(),
     head_instructor: z.string().trim().max(120, 'Até 120 caracteres').optional(),
-    open_mat_tags: z.array(z.enum(['kimono', 'no_gi', 'free', 'visitor_fee'])).optional(),
-    experience_level: z.string().trim().max(60, 'Até 60 caracteres').optional(),
+    visitor_fee: z.custom<VisitorFeeValue>().optional(),
+    birth: z.string().optional(),
+    sex: z.enum(['male', 'female']).optional(),
+    modality_id: z.number().nullable().optional(),
+    graduation: z.object({ rank_id: z.number().nullable(), degree: z.number().nullable() }).optional(),
     email: emailSchema,
     password: passwordSchema,
     confirm,
@@ -65,6 +70,10 @@ export const registerSchema = z
     };
     if (v.role === 'athlete') {
       need((v.full_name ?? '').length >= 2, 'full_name', 'Informe seu nome completo');
+      need(ageFromText(v.birth) != null, 'birth', 'Data inválida (DD/MM/AAAA)');
+      need(!!v.sex, 'sex', 'Escolha o sexo');
+      need(v.modality_id != null, 'modality_id', 'Escolha a modalidade');
+      need(v.modality_id == null || v.graduation?.rank_id != null, 'graduation', 'Escolha a graduação');
       return;
     }
     need((v.gym_name ?? '').length >= 2, 'gym_name', 'Informe o nome da academia');
@@ -73,6 +82,8 @@ export const registerSchema = z
     need((v.city ?? '').length >= 2, 'city', 'Informe a cidade');
     need(/^[A-Za-z]{2}$/.test(v.state ?? ''), 'state', 'UF com 2 letras');
     need((v.modality_ids ?? []).length > 0, 'modality_ids', 'Escolha pelo menos uma modalidade');
+    const feeError = v.visitor_fee ? feeAmountError(v.visitor_fee) : null;
+    need(!feeError, 'visitor_fee', feeError ?? '');
   })
   .refine((v) => v.password === v.confirm, { path: ['confirm'], message: 'As senhas não conferem' });
 export type RegisterValues = z.infer<typeof registerSchema>;
@@ -87,6 +98,12 @@ export function registerBody(v: RegisterValues, location: LatLng): RegisterIn {
     return {
       ...base,
       full_name: (v.full_name ?? '').trim(),
+      birth_date: parseBirthDate(v.birth),
+      sex: v.sex ?? null,
+      modality:
+        v.modality_id != null
+          ? { modality_id: v.modality_id, rank_id: v.graduation?.rank_id ?? null, degree: v.graduation?.degree ?? null }
+          : null,
       home_gym_id: home?.id ?? null,
       home_gym_name: home && !home.id ? blankToNull(home.name) : null,
     };
@@ -105,7 +122,7 @@ export function registerBody(v: RegisterValues, location: LatLng): RegisterIn {
       instagram: normalizeInstagram(v.instagram),
       whatsapp: blankToNull(v.whatsapp),
       head_instructor: blankToNull(v.head_instructor),
-      open_mat_tags: (v.open_mat_tags ?? []) as OpenMatTag[],
+      ...(v.visitor_fee ? feeToBody(v.visitor_fee) : {}),
     },
   };
 }

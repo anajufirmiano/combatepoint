@@ -1,10 +1,11 @@
 import uuid
 
-from sqlalchemy import Boolean, Column, ForeignKey, Index, String, Table, Text, text
-from sqlalchemy.dialects.postgresql import ARRAY, CITEXT
+from sqlalchemy import Boolean, Column, ForeignKey, Index, Integer, String, Table, Text, text
+from sqlalchemy.dialects.postgresql import CITEXT
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.db.base import Base, CreatedAtMixin, TimestampMixin, UUIDPkMixin
+from app.db.base import Base, CreatedAtMixin, TimestampMixin, UUIDPkMixin, pg_enum
+from app.models.enums import FeePayment, VisitorFee
 from app.models.types import GeoPoint
 
 gym_modalities = Table(
@@ -59,10 +60,13 @@ class Gym(UUIDPkMixin, TimestampMixin, Base):
     house_rules: Mapped[str | None] = mapped_column(Text)
     # Professor(a) responsável pelo tatame
     head_instructor: Mapped[str | None] = mapped_column(Text)
-    # Formato/taxa do open mat: kimono, no_gi, free, visitor_fee (ver OpenMatTag)
-    open_mat_tags: Mapped[list[str]] = mapped_column(
-        ARRAY(Text), nullable=False, default=list, server_default=text("'{}'::text[]")
+    # Taxa de visitante: None = não informado. Sem pagamento dentro do app.
+    visitor_fee: Mapped[VisitorFee | None] = mapped_column(pg_enum(VisitorFee, "visitor_fee"))
+    visitor_fee_cents: Mapped[int | None] = mapped_column(Integer)
+    visitor_fee_payment: Mapped[FeePayment | None] = mapped_column(
+        pg_enum(FeePayment, "fee_payment")
     )
+    pix_key: Mapped[str | None] = mapped_column(Text)
     is_verified: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
 
     owner: Mapped["User"] = relationship(  # noqa: F821

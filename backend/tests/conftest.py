@@ -120,6 +120,9 @@ async def register(client: AsyncClient, email: str, role: str, **extra) -> dict:
         payload["gym"] = signup_gym()
     else:
         payload["full_name"] = "Pessoa Teste"
+        payload["birth_date"] = "1995-05-20"
+        payload["sex"] = "male"
+        payload["modality"] = {"modality_id": 1, "rank_id": 1}
     payload.update(extra)
     r = await client.post("/api/v1/auth/register", json=payload)
     assert r.status_code == 201, r.text
@@ -222,6 +225,8 @@ def fake_push():
 
 PROFILE = {
     "full_name": "Atleta Teste",
+    "birth_date": "1995-05-20",
+    "sex": "female",
     "city": "Rio de Janeiro",
     "approx_weight_kg": "77.0",
     "modalities": [{"modality_id": 1, "rank_id": 3}],

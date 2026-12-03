@@ -1,10 +1,12 @@
 import uuid
+from datetime import date
 from decimal import Decimal
 
-from sqlalchemy import CheckConstraint, ForeignKey, Index, Numeric, SmallInteger, Text
+from sqlalchemy import CheckConstraint, Date, ForeignKey, Index, Numeric, SmallInteger, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.db.base import Base, TimestampMixin
+from app.db.base import Base, TimestampMixin, pg_enum
+from app.models.enums import Sex
 from app.models.types import GeoPoint
 
 
@@ -29,8 +31,9 @@ class AthleteProfile(TimestampMixin, Base):
     home_location = mapped_column(GeoPoint(), nullable=True)
     approx_weight_kg: Mapped[Decimal | None] = mapped_column(Numeric(5, 1))
     bio: Mapped[str | None] = mapped_column(Text)
-    # Faixa ou nível de experiência, em texto curto (ex.: "Faixa azul", "Iniciante")
-    experience_level: Mapped[str | None] = mapped_column(Text)
+    # Opcionais no banco só por causa de contas antigas; o app sempre envia
+    birth_date: Mapped[date | None] = mapped_column(Date)
+    sex: Mapped[Sex | None] = mapped_column(pg_enum(Sex, "sex"))
 
     user: Mapped["User"] = relationship(back_populates="athlete_profile")  # noqa: F821
     avatar: Mapped["MediaAsset | None"] = relationship(lazy="joined")  # noqa: F821
@@ -45,6 +48,7 @@ class AthleteModality(Base):
         CheckConstraint(
             "rank_id IS NOT NULL OR experience_months IS NOT NULL", name="rank_or_experience"
         ),
+        CheckConstraint("degree IS NULL OR degree BETWEEN 0 AND 4", name="degree_range"),
     )
 
     athlete_id: Mapped[uuid.UUID] = mapped_column(
@@ -53,6 +57,8 @@ class AthleteModality(Base):
     modality_id: Mapped[int] = mapped_column(ForeignKey("modalities.id"), primary_key=True)
     rank_id: Mapped[int | None] = mapped_column(ForeignKey("modality_ranks.id"))
     experience_months: Mapped[int | None] = mapped_column(SmallInteger)
+    # Graus/tarjas na faixa (0 a 4), só onde a modalidade usa
+    degree: Mapped[int | None] = mapped_column(SmallInteger)
 
     athlete: Mapped[AthleteProfile] = relationship(back_populates="modalities")
     modality: Mapped["Modality"] = relationship(lazy="joined")  # noqa: F821

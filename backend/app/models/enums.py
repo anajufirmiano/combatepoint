@@ -70,13 +70,23 @@ class MediaPurpose(StrEnum):
     GALLERY = "gallery"
 
 
-class OpenMatTag(StrEnum):
-    """Formato e taxa do open mat, em tags rápidas no perfil da academia."""
+class Sex(StrEnum):
+    MALE = "male"
+    FEMALE = "female"
 
-    KIMONO = "kimono"
-    NO_GI = "no_gi"
+
+class VisitorFee(StrEnum):
+    """Taxa de visitante da academia (open mat)."""
+
     FREE = "free"
-    VISITOR_FEE = "visitor_fee"
+    PAID = "paid"
+
+
+class FeePayment(StrEnum):
+    """Quando o visitante paga a taxa. O app não intermedeia pagamentos."""
+
+    ON_SITE = "on_site"
+    PIX_BEFORE = "pix_before"
 
 
 class PhotoKind(StrEnum):

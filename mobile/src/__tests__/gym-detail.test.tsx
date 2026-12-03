@@ -46,7 +46,10 @@ const mockGym = {
   owner_user_id: 'o1',
   is_verified: true,
   head_instructor: 'Prof. Léo',
-  open_mat_tags: ['kimono', 'free'],
+  visitor_fee: 'paid',
+  visitor_fee_cents: 2500,
+  visitor_fee_payment: 'pix_before',
+  pix_key: 'pix@leao.com',
   name: 'Leão BJJ',
   description: null,
   street: 'Rua Um',
@@ -135,12 +138,12 @@ describe('detalhes da academia', () => {
     expect(screen.getByText('Fotos do tatame')).toBeTruthy();
   });
 
-  it('mostra selo verificado, professor e formato do open mat', async () => {
+  it('mostra selo verificado, professor e taxa de visitante com Pix', async () => {
     await render(<GymScreen />);
     expect(screen.getByLabelText('Academia Verificada')).toBeTruthy();
     expect(screen.getByText('Prof. Léo')).toBeTruthy();
-    expect(screen.getByText('Kimono')).toBeTruthy();
-    expect(screen.getByText('Gratuito')).toBeTruthy();
+    expect(screen.getByText('Taxa de visitante')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Copiar chave Pix' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'WhatsApp' })).toBeTruthy();
   });
 

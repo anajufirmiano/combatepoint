@@ -8,14 +8,15 @@ import { z } from 'zod';
 
 import { errorMessage } from '@/api/client';
 import { useModalities, useMyGyms, useUpdateGym } from '@/api/queries';
-import type { Gym, LatLng, Modality, OpenMatTag } from '@/api/types';
+import type { Gym, LatLng, Modality } from '@/api/types';
 import { AvatarPicker } from '@/components/avatar-picker';
 import { CoverPicker } from '@/components/cover-picker';
-import { OpenMatTagPicker } from '@/components/gym/profile-extras';
+import { VisitorFeePicker } from '@/components/gym/visitor-fee';
 import { ModalityChips } from '@/components/modality-picker';
 import { Text } from '@/components/text';
 import { Button, ErrorState, Loading, SectionTitle, TextField } from '@/components/ui';
 import { DARK_MAP_STYLE } from '@/lib/map-style';
+import { feeAmountError, feeFromGym, feeToBody } from '@/lib/visitor-fee';
 import { colors, font, radius, spacing } from '@/lib/theme';
 
 const optional = z.string().trim().optional();
@@ -59,7 +60,7 @@ function Form({ gym, modalities }: { gym: Gym; modalities: Modality[] }) {
   const [cover, setCover] = useState<{ id: string | null | undefined; uri: string | null }>({ id: undefined, uri: gym.cover_url ?? null });
   const [pin, setPin] = useState<LatLng>(gym.location);
   const [modalityIds, setModalityIds] = useState<number[]>(gym.modalities.map((m) => m.id));
-  const [tags, setTags] = useState<OpenMatTag[]>(gym.open_mat_tags ?? []);
+  const [fee, setFee] = useState(() => feeFromGym(gym));
   const [error, setError] = useState<string | null>(null);
   const s = (v?: string | null) => v ?? '';
   const { control, handleSubmit } = useForm<Values>({
@@ -89,6 +90,11 @@ function Form({ gym, modalities }: { gym: Gym; modalities: Modality[] }) {
       setError('Escolha pelo menos uma modalidade.');
       return;
     }
+    const feeError = feeAmountError(fee);
+    if (feeError) {
+      setError(feeError);
+      return;
+    }
     setError(null);
     try {
       await save.mutateAsync({
@@ -108,7 +114,7 @@ function Form({ gym, modalities }: { gym: Gym; modalities: Modality[] }) {
         website: blankToNull(v.website),
         house_rules: blankToNull(v.house_rules),
         head_instructor: blankToNull(v.head_instructor),
-        open_mat_tags: tags,
+        ...feeToBody(fee),
         location: pin,
         modality_ids: modalityIds,
         ...(logo.id !== undefined ? { logo_id: logo.id } : {}),
@@ -178,8 +184,8 @@ function Form({ gym, modalities }: { gym: Gym; modalities: Modality[] }) {
 
         <SectionTitle>Open mat</SectionTitle>
         {field('head_instructor', 'Professor(a) responsável', { autoComplete: 'name', placeholder: 'Ex.: Prof. Ana Souza' })}
-        <Text style={font.label}>Formato e taxa</Text>
-        <OpenMatTagPicker value={tags} onChange={setTags} />
+        <Text style={font.label}>Taxa de visitante</Text>
+        <VisitorFeePicker value={fee} onChange={setFee} />
 
         <SectionTitle>Contato e redes</SectionTitle>
         {field('whatsapp', 'WhatsApp de contato', { keyboardType: 'phone-pad', placeholder: '(21) 99999-0000' })}

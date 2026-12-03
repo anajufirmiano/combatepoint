@@ -2,23 +2,21 @@ import re
 import uuid
 from datetime import datetime
 
-from pydantic import BaseModel, EmailStr, Field, field_validator
+from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
 
-from app.models.enums import OpenMatTag
+from app.models.enums import FeePayment, VisitorFee
 from app.schemas.catalog import ModalityBrief
 from app.schemas.common import LatLng
 
 _INSTAGRAM = re.compile(r"^[A-Za-z0-9._]{1,30}$")
 
 
-def normalize_open_mat_tags(value: list[OpenMatTag] | None) -> list[OpenMatTag] | None:
-    """Tira repetidas, mantém a ordem e não deixa marcar Gratuito com Taxa de visitante."""
-    if value is None:
-        return None
-    tags = list(dict.fromkeys(value))
-    if OpenMatTag.FREE in tags and OpenMatTag.VISITOR_FEE in tags:
-        raise ValueError("Escolha Gratuito ou Taxa de visitante, não os dois")
-    return tags
+def clear_fee_details(obj) -> None:
+    """Gratuito (ou não informado) não tem valor, forma de pagamento nem chave Pix."""
+    if obj.visitor_fee != VisitorFee.PAID:
+        obj.visitor_fee_cents = None
+        obj.visitor_fee_payment = None
+        obj.pix_key = None
 
 
 def _blank(value: str | None) -> str | None:
@@ -60,11 +58,19 @@ class GymBase(BaseModel):
     website: str | None = None
     house_rules: str | None = Field(default=None, max_length=4000)
     head_instructor: str | None = Field(default=None, max_length=120)
-    open_mat_tags: list[OpenMatTag] = Field(default_factory=list, max_length=4)
+    # Taxa de visitante: só informação; o pagamento é direto com a academia
+    visitor_fee: VisitorFee | None = None
+    visitor_fee_cents: int | None = Field(default=None, ge=0, le=100_000)
+    visitor_fee_payment: FeePayment | None = None
+    pix_key: str | None = Field(default=None, max_length=140)
 
     _instagram = field_validator("instagram")(classmethod(lambda cls, v: normalize_instagram(v)))
-    _tags = field_validator("open_mat_tags")(classmethod(lambda cls, v: normalize_open_mat_tags(v)))
-    _instructor = field_validator("head_instructor")(classmethod(lambda cls, v: _blank(v)))
+    _texts = field_validator("head_instructor", "pix_key")(classmethod(lambda cls, v: _blank(v)))
+
+    @model_validator(mode="after")
+    def _fee(self):
+        clear_fee_details(self)
+        return self
 
 
 class GymCreate(GymBase):
@@ -91,12 +97,14 @@ class GymUpdate(BaseModel):
     website: str | None = None
     house_rules: str | None = None
     head_instructor: str | None = Field(default=None, max_length=120)
-    open_mat_tags: list[OpenMatTag] | None = Field(default=None, max_length=4)
+    visitor_fee: VisitorFee | None = None
+    visitor_fee_cents: int | None = Field(default=None, ge=0, le=100_000)
+    visitor_fee_payment: FeePayment | None = None
+    pix_key: str | None = Field(default=None, max_length=140)
     modality_ids: list[int] | None = Field(default=None, min_length=1)
 
     _instagram = field_validator("instagram")(classmethod(lambda cls, v: normalize_instagram(v)))
-    _tags = field_validator("open_mat_tags")(classmethod(lambda cls, v: normalize_open_mat_tags(v)))
-    _instructor = field_validator("head_instructor")(classmethod(lambda cls, v: _blank(v)))
+    _texts = field_validator("head_instructor", "pix_key")(classmethod(lambda cls, v: _blank(v)))
 
 
 class GymOut(GymBase):
@@ -139,8 +147,17 @@ class GymLookupOut(BaseModel):
 class GymDirectoryItem(GymBrief):
     state: str
     instagram: str | None
-    open_mat_tags: list[OpenMatTag] = []
+    visitor_fee: VisitorFee | None = None
     modalities: list[ModalityBrief]
     distance_m: float | None = None
     open_mat_today: bool = False
     next_occurrence_at: datetime | None = None
+
+
+class VisitorFeeOut(BaseModel):
+    """Taxa de visitante mostrada no treino (vem do cadastro da academia)."""
+
+    visitor_fee: VisitorFee
+    visitor_fee_cents: int | None = None
+    visitor_fee_payment: FeePayment | None = None
+    pix_key: str | None = None

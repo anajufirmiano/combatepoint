@@ -1,10 +1,24 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { useState } from 'react';
 
-import { ExperienceLevelField } from '@/components/experience-level-field';
-import { OpenMatTagPicker, OpenMatTags, VerifiedBadge, toggleOpenMatTag } from '@/components/gym/profile-extras';
+import { VerifiedBadge } from '@/components/gym/profile-extras';
+import { VisitorFeeCard, VisitorFeePicker } from '@/components/gym/visitor-fee';
 import { PhotoGallery } from '@/components/photo-gallery';
-import type { OpenMatTag } from '@/api/types';
+import {
+  ageFromText,
+  ageOn,
+  allowsDegrees,
+  formatGraduation,
+  keepValidGraduation,
+  maskBirthDate,
+  parseBirthDate,
+  ranksForAge,
+} from '@/lib/grading';
+import { EMPTY_VISITOR_FEE, type VisitorFeeValue, feeFromGym, feeSummary, feeToBody, parseReais } from '@/lib/visitor-fee';
+import { CATALOG } from '@/test-utils/catalog';
+
+const mockSetString = jest.fn((_text: string) => Promise.resolve(true));
+jest.mock('expo-clipboard', () => ({ setStringAsync: (s: string) => mockSetString(s) }));
 
 const mockPhoto = (id: string, userId: string) => ({
   id,
@@ -77,35 +91,112 @@ describe('Mural do Treino', () => {
   });
 });
 
-describe('formato do open mat', () => {
-  it('Gratuito e Taxa de visitante se excluem', () => {
-    expect(toggleOpenMatTag(['kimono', 'free'], 'visitor_fee')).toEqual(['kimono', 'visitor_fee']);
-    expect(toggleOpenMatTag(['visitor_fee'], 'free')).toEqual(['free']);
-    expect(toggleOpenMatTag(['no_gi'], 'no_gi')).toEqual([]);
-    expect(toggleOpenMatTag(['no_gi'], 'kimono')).toEqual(['no_gi', 'kimono']);
+const mod = (slug: string) => CATALOG.find((m) => m.slug === slug)!;
+const names = (slug: string, age: number) => ranksForAge(mod(slug), age).map((r) => r.name);
+
+describe('graduação por modalidade e idade', () => {
+  it('data de nascimento: máscara, validação e idade', () => {
+    expect(maskBirthDate('20051995')).toBe('20/05/1995');
+    expect(maskBirthDate('2005')).toBe('20/05');
+    expect(parseBirthDate('20/05/1995')).toBe('1995-05-20');
+    expect(parseBirthDate('31/02/2000')).toBeNull();
+    expect(ageOn('2010-12-04', new Date(2026, 11, 3))).toBe(15);
+    expect(ageOn('2010-12-03', new Date(2026, 11, 3))).toBe(16);
+    expect(ageFromText('01/01/2999')).toBeNull();
   });
 
-  it('picker marca e desmarca', async () => {
+  it('Jiu-Jitsu: infantil até 15, juvenil 16–17, adulto 18+ com graus', () => {
+    expect(names('bjj', 15)).toEqual(['Branca', 'Cinza', 'Amarela', 'Laranja', 'Verde']);
+    expect(names('bjj', 16)).toEqual(['Branca', 'Azul', 'Roxa']);
+    expect(names('bjj', 18)).toEqual(['Branca', 'Azul', 'Roxa', 'Marrom', 'Preta']);
+    expect(allowsDegrees(mod('bjj'), 17)).toBe(false);
+    expect(allowsDegrees(mod('bjj'), 18)).toBe(true);
+  });
+
+  it('Luta Livre: infantil até 15; 16+ com graus', () => {
+    expect(names('luta_livre', 12)).toEqual(['Branca', 'Amarela', 'Laranja', 'Verde']);
+    expect(names('luta_livre', 16)).toEqual(['Branca', 'Azul', 'Roxa', 'Marrom', 'Preta']);
+    expect(allowsDegrees(mod('luta_livre'), 16)).toBe(true);
+  });
+
+  it('Judô: roxa 12+, marrom 14+, preta 16+', () => {
+    expect(names('judo', 11)).not.toContain('Roxa');
+    expect(names('judo', 12)).toContain('Roxa');
+    expect(names('judo', 13)).not.toContain('Marrom');
+    expect(names('judo', 15)).not.toContain('Preta');
+    expect(names('judo', 16)).toContain('Preta');
+    expect(allowsDegrees(mod('judo'), 30)).toBe(false);
+  });
+
+  it('troca de idade limpa a faixa que não vale mais', () => {
+    expect(keepValidGraduation(mod('bjj'), 10, { rank_id: 4, degree: 2 })).toEqual({ rank_id: null, degree: null });
+    expect(keepValidGraduation(mod('bjj'), 17, { rank_id: 3, degree: 2 })).toEqual({ rank_id: 3, degree: null });
+    expect(keepValidGraduation(mod('bjj'), 30, { rank_id: 3, degree: 2 })).toEqual({ rank_id: 3, degree: 2 });
+  });
+
+  it('texto da graduação', () => {
+    expect(formatGraduation({ rank: { id: 3, name: 'Roxa', sort_order: 7 }, degree: 2, experience_months: null })).toBe('Roxa · 2 graus');
+    expect(formatGraduation({ rank: { id: 3, name: 'Roxa', sort_order: 7 }, degree: 1, experience_months: null })).toBe('Roxa · 1 grau');
+    expect(formatGraduation({ rank: null, degree: null, experience_months: 18 })).toBe('1 ano');
+  });
+});
+
+describe('taxa de visitante', () => {
+  it('converte valor e monta o corpo da API', () => {
+    expect(parseReais('R$ 25,00')).toBe(2500);
+    expect(parseReais('1.250,5')).toBe(125050);
+    expect(parseReais('abc')).toBeNull();
+    const paid: VisitorFeeValue = { kind: 'paid', amount: '25', payment: 'pix_before', pixKey: ' chave ' };
+    expect(feeToBody(paid)).toEqual({ visitor_fee: 'paid', visitor_fee_cents: 2500, visitor_fee_payment: 'pix_before', pix_key: 'chave' });
+    expect(feeToBody({ ...paid, kind: 'free' })).toEqual({ visitor_fee: 'free', visitor_fee_cents: null, visitor_fee_payment: null, pix_key: null });
+    expect(feeFromGym({ visitor_fee: 'paid', visitor_fee_cents: 2550 }).amount).toBe('25,50');
+    expect(feeSummary({ visitor_fee: 'paid', visitor_fee_cents: 2500, visitor_fee_payment: 'on_site' })).toBe(
+      'Taxa de visitante: R$ 25,00 · Paga na hora',
+    );
+  });
+
+  it('só mostra valor, pagamento e Pix com taxa; sem Kimono/No-Gi', async () => {
     function Harness() {
-      const [tags, setTags] = useState<OpenMatTag[]>([]);
-      return (
-        <>
-          <OpenMatTagPicker value={tags} onChange={setTags} />
-          <OpenMatTags tags={tags} />
-        </>
-      );
+      const [v, setV] = useState(EMPTY_VISITOR_FEE);
+      return <VisitorFeePicker value={v} onChange={setV} />;
     }
     await render(<Harness />);
-    await fireEvent.press(screen.getByRole('button', { name: 'Kimono' }));
+    expect(screen.queryByText('Kimono')).toBeNull();
+    expect(screen.queryByLabelText('Valor da taxa (opcional)')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Com taxa de visitante' }));
+    expect(screen.getByLabelText('Valor da taxa (opcional)')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Paga na hora' })).toBeTruthy();
+    expect(screen.getByLabelText('Chave Pix da academia (opcional)')).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText('Valor da taxa (opcional)'), 'vinte');
+    expect(screen.getByText('Valor inválido. Ex.: 25,00')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Gratuito' }));
-    expect(screen.getByRole('button', { name: 'Kimono' }).props.accessibilityState.selected).toBe(true);
-    expect(screen.getByTestId('open-mat-tags')).toBeTruthy();
+    expect(screen.queryByLabelText('Chave Pix da academia (opcional)')).toBeNull();
   });
 
-  it('tags de leitura usam os nomes em português', async () => {
-    await render(<OpenMatTags tags={['no_gi', 'visitor_fee']} />);
-    expect(screen.getByText('No-Gi')).toBeTruthy();
+  it('card copia a chave Pix, sem pagamento dentro do app', async () => {
+    await render(
+      <VisitorFeeCard fee={{ visitor_fee: 'paid', visitor_fee_cents: 2500, visitor_fee_payment: 'pix_before', pix_key: 'pix@leao.com' }} />,
+    );
     expect(screen.getByText('Taxa de visitante')).toBeTruthy();
+    expect(screen.getByText('R$ 25,00')).toBeTruthy();
+    expect(screen.getByText('Pague antes, por Pix direto para a academia.')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Copiar chave Pix' }));
+    expect(mockSetString).toHaveBeenCalledWith('pix@leao.com');
+    expect(screen.getByText('Copiada')).toBeTruthy();
+  });
+
+  it('gratuito e não informado', async () => {
+    await render(<VisitorFeeCard fee={{ visitor_fee: 'free' }} />);
+    expect(screen.getByText('Gratuito para visitantes')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Copiar chave Pix' })).toBeNull();
+    await render(<VisitorFeeCard fee={{ visitor_fee: null }} />);
+    expect(screen.queryByTestId('visitor-fee-card')).toBeNull();
+  });
+
+  it('pagar na hora não mostra botão sem chave', async () => {
+    await render(<VisitorFeeCard fee={{ visitor_fee: 'paid', visitor_fee_payment: 'on_site' }} />);
+    expect(screen.getByText('Pague na hora, direto na academia.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Copiar chave Pix' })).toBeNull();
   });
 });
 
@@ -116,16 +207,5 @@ describe('selo de academia verificada', () => {
     await render(<VerifiedBadge verified />);
     expect(screen.getByLabelText('Academia Verificada')).toBeTruthy();
     expect(screen.getByText('Verificada')).toBeTruthy();
-  });
-});
-
-describe('faixa / nível do atleta', () => {
-  it('chip preenche e desmarca o campo', async () => {
-    const onChange = jest.fn();
-    await render(<ExperienceLevelField value="Faixa roxa" onChange={onChange} />);
-    await fireEvent.press(screen.getByRole('button', { name: 'Faixa preta' }));
-    expect(onChange).toHaveBeenLastCalledWith('Faixa preta');
-    await fireEvent.press(screen.getByRole('button', { name: 'Faixa roxa' }));
-    expect(onChange).toHaveBeenLastCalledWith('');
   });
 });

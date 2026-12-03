@@ -9,7 +9,8 @@ import { errorMessage } from '@/api/client';
 import { useFavorites, useGym, useOccurrenceSearch, useToggleFavorite } from '@/api/queries';
 import type { Gym } from '@/api/types';
 import { HouseRules } from '@/components/gym/house-rules';
-import { OpenMatTags, VerifiedBadge } from '@/components/gym/profile-extras';
+import { VerifiedBadge } from '@/components/gym/profile-extras';
+import { VisitorFeeCard } from '@/components/gym/visitor-fee';
 import { InstagramChip } from '@/components/gym/instagram-chip';
 import { MapPreview } from '@/components/gym/map-preview';
 import { Icon } from '@/components/icon';
@@ -91,7 +92,6 @@ function GymDetail({ gym }: { gym: Gym }) {
               <ModalityTag key={m.id} modality={m} />
             ))}
           </View>
-          <OpenMatTags tags={gym.open_mat_tags} />
           {gym.head_instructor ? (
             <Text style={font.caption}>
               Professor(a) responsável: <Text style={styles.instructor}>{gym.head_instructor}</Text>
@@ -111,6 +111,8 @@ function GymDetail({ gym }: { gym: Gym }) {
             ))}
           </View>
         ) : null}
+
+        <VisitorFeeCard fee={gym} />
 
         {gym.house_rules ? <HouseRules text={gym.house_rules} /> : null}
 

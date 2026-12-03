@@ -28,7 +28,7 @@ from app.schemas.auth import (
     TokenPair,
     UserOut,
 )
-from app.services import gyms
+from app.services import athletes, grading, gyms
 from app.services.mailer import send_email
 
 
@@ -91,6 +91,8 @@ async def register(db: AsyncSession, data: RegisterIn) -> AuthOut:
         raise HTTPException(status.HTTP_409_CONFLICT, "E-mail já cadastrado")
     if data.home_gym_id is not None:
         await _check_gym_exists(db, data.home_gym_id)
+    if data.modality is not None:
+        await grading.validate_modalities(db, [data.modality], data.birth_date)
     user = User(
         email=data.email,
         full_name=data.full_name,
@@ -104,6 +106,17 @@ async def register(db: AsyncSession, data: RegisterIn) -> AuthOut:
     if data.gym is not None:
         # Conta e academia nascem juntas: se a academia falhar, nada é gravado
         await gyms.create_gym(db, user, data.gym, commit=False)
+    elif data.modality is not None:
+        # Atleta: o perfil nasce no cadastro (nome, nascimento, sexo e graduação)
+        db.add(
+            AthleteProfile(
+                user_id=user.id,
+                full_name=data.full_name,
+                birth_date=data.birth_date,
+                sex=data.sex,
+                modalities=athletes.modality_rows([data.modality]),
+            )
+        )
     tokens = await _issue_tokens(db, user)
     await db.commit()
     return AuthOut(**tokens.model_dump(), user=await user_out(db, user))

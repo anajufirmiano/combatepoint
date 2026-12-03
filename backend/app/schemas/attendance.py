@@ -5,7 +5,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
 
-from app.models.enums import AttendanceStatus, CheckinMethod
+from app.models.enums import AttendanceStatus, CheckinMethod, Sex
 from app.schemas.athlete import AthleteModalityOut
 from app.schemas.common import LatLng
 from app.schemas.event import OccurrenceOut
@@ -36,7 +36,8 @@ class AttendeeOut(BaseModel):
     athlete_id: uuid.UUID
     full_name: str
     avatar_url: str | None
-    experience_level: str | None = None
+    sex: Sex | None = None
+    age: int | None = None  # só para a academia dona do treino
     modalities: list[AthleteModalityOut]
     status: AttendanceStatus
     checked_in: bool

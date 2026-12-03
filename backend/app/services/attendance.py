@@ -18,12 +18,12 @@ from app.models.enums import (
     NotificationType,
     OccurrenceStatus,
 )
-from app.schemas.athlete import AthleteModalityOut
 from app.schemas.attendance import AttendanceIn, AttendanceOut, AttendeeOut, CheckInIn
-from app.schemas.catalog import ModalityBrief, RankOut
 from app.services import notifications
+from app.services.athletes import modalities_out
 from app.services.blocks import blocked_user_ids, is_blocked_between
 from app.services.geo import geog_point, to_wkt_point
+from app.services.grading import age_of
 from app.services.storage import media_url
 
 ACTIVE = (AttendanceStatus.PENDING, AttendanceStatus.CONFIRMED)
@@ -281,19 +281,14 @@ async def list_attendees(db: AsyncSession, occ: EventOccurrence, viewer: User) -
             athlete_id=profile.user_id,
             full_name=profile.full_name,
             avatar_url=media_url(profile.avatar),
-            experience_level=profile.experience_level,
-            modalities=[
-                AthleteModalityOut(
-                    modality=ModalityBrief.model_validate(m.modality),
-                    rank=RankOut.model_validate(m.rank) if m.rank else None,
-                    experience_months=m.experience_months,
-                )
-                for m in sorted(profile.modalities, key=lambda m: m.modality_id)
-            ],
+            sex=profile.sex,
+            modalities=modalities_out(profile),
             status=att.status,
             checked_in=att.checked_in_at is not None,
         )
         if is_owner:
+            # Idade e peso só para a academia (triagem de sparring; protege menores)
+            item.age = age_of(profile.birth_date)
             item.approx_weight_kg = profile.approx_weight_kg
             item.message = att.athlete_message
             item.equipment_ack = att.equipment_ack

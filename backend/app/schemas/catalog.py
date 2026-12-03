@@ -6,6 +6,8 @@ class RankOut(ORMModel):
     id: int
     name: str
     sort_order: int
+    min_age: int | None = None
+    max_age: int | None = None
 
 
 class ModalityOut(ORMModel):
@@ -13,6 +15,8 @@ class ModalityOut(ORMModel):
     slug: str
     name: str
     category: ModalityCategory
+    rank_label: str
+    degrees_min_age: int | None = None
     ranks: list[RankOut]
 
 

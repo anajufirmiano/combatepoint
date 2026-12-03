@@ -9,7 +9,8 @@ import { TabScreen } from '@/components/screen';
 import { FamilyTag, familyOf } from '@/components/tags';
 import { Text } from '@/components/text';
 import { Badge, Button, Card, Loading, SectionTitle } from '@/components/ui';
-import { formatAddress, formatExperience } from '@/lib/format';
+import { formatAddress } from '@/lib/format';
+import { SEX_LABEL, formatGraduation } from '@/lib/grading';
 import { colors, font, fonts, radius, spacing, states, TAB_BAR_CLEARANCE } from '@/lib/theme';
 import { useSession } from '@/stores/session';
 
@@ -70,7 +71,9 @@ function AthleteSummary() {
           {p.city || p.neighborhood ? (
             <Text style={font.caption}>{[p.neighborhood, p.city].filter(Boolean).join(', ')}</Text>
           ) : null}
-          {p.experience_level ? <Text style={styles.weight}>{p.experience_level}</Text> : null}
+          {p.sex || p.age != null ? (
+            <Text style={styles.weight}>{[p.sex ? SEX_LABEL[p.sex] : null, p.age != null ? `${p.age} anos` : null].filter(Boolean).join(' · ')}</Text>
+          ) : null}
           {p.approx_weight_kg ? <Text style={styles.weight}>~{Number(p.approx_weight_kg)} kg</Text> : null}
         </View>
       </View>
@@ -81,7 +84,7 @@ function AthleteSummary() {
           <View style={{ flex: 1, gap: 2 }}>
             <Text style={styles.modalityName}>{m.modality.name}</Text>
             <Text style={font.caption}>
-              {[m.rank?.name, formatExperience(m.experience_months)].filter(Boolean).join(' · ')}
+              {formatGraduation(m)}
             </Text>
           </View>
           <FamilyTag family={familyOf(m.modality.category)} />

@@ -7,8 +7,8 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View
 import { api, errorMessage } from '@/api/client';
 import { useModalities } from '@/api/queries';
 import type { LatLng } from '@/api/types';
-import { ExperienceLevelField } from '@/components/experience-level-field';
-import { OpenMatTagPicker } from '@/components/gym/profile-extras';
+import { BirthDateField, GraduationPicker, ModalitySelect, SexPicker } from '@/components/athlete-fields';
+import { VisitorFeePicker } from '@/components/gym/visitor-fee';
 import { HomeGymPicker } from '@/components/gym-picker';
 import { Icon, type IconName } from '@/components/icon';
 import { LocationPicker } from '@/components/location-picker';
@@ -17,7 +17,8 @@ import { Text } from '@/components/text';
 import { Button, Loading, SectionTitle, TextField, TextLink } from '@/components/ui';
 import { FALLBACK_LOCATION, useCurrentLocation } from '@/hooks/use-location';
 import { type RegisterValues, registerBody, registerSchema } from '@/lib/auth-forms';
-import { signupDraft } from '@/lib/signup-draft';
+import { ageFromText, athleteModalities, keepValidGraduation } from '@/lib/grading';
+import { EMPTY_VISITOR_FEE } from '@/lib/visitor-fee';
 import { colors, font, radius, spacing, tints } from '@/lib/theme';
 import { useSession } from '@/stores/session';
 
@@ -54,8 +55,10 @@ export default function Register() {
       instagram: '',
       whatsapp: '',
       head_instructor: '',
-      open_mat_tags: [],
-      experience_level: '',
+      visitor_fee: EMPTY_VISITOR_FEE,
+      birth: '',
+      modality_id: null,
+      graduation: { rank_id: null, degree: null },
       email: '',
       password: '',
       confirm: '',
@@ -69,8 +72,6 @@ export default function Register() {
       const body = registerBody(values, values.location ?? FALLBACK_LOCATION);
       const { data, error: apiError } = await api.POST('/api/v1/auth/register', { body });
       if (!data) throw apiError;
-      // A faixa/nível vai junto com o perfil de atleta, no passo seguinte
-      signupDraft.setExperienceLevel(values.role === 'athlete' ? (values.experience_level ?? '') : '');
       await signIn(data); // conta criada já entra; o layout leva para o onboarding
     } catch (e) {
       setError(errorMessage(e));
@@ -109,35 +110,7 @@ export default function Register() {
           )}
         />
         {role === 'athlete' ? (
-          <>
-            <Controller
-              control={control}
-              name="full_name"
-              render={({ field, fieldState }) => (
-                <TextField
-                  label="Nome completo"
-                  autoCapitalize="words"
-                  autoComplete="name"
-                  textContentType="name"
-                  value={field.value}
-                  onChangeText={field.onChange}
-                  error={fieldState.error?.message}
-                />
-              )}
-            />
-            <Controller
-              control={control}
-              name="home_gym"
-              render={({ field }) => <HomeGymPicker value={field.value} onChange={field.onChange} />}
-            />
-            <Controller
-              control={control}
-              name="experience_level"
-              render={({ field, fieldState }) => (
-                <ExperienceLevelField value={field.value ?? ''} onChange={field.onChange} error={fieldState.error?.message} />
-              )}
-            />
-          </>
+          <AthleteFields control={control} />
         ) : (
           <GymFields control={control} />
         )}
@@ -197,6 +170,92 @@ export default function Register() {
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
+  );
+}
+
+/**
+ * Perfil Atleta, nesta ordem: nome, nascimento (idade calculada), sexo,
+ * modalidade, graduação da modalidade para a idade e academia que frequenta.
+ */
+function AthleteFields({ control }: { control: Control<RegisterValues> }) {
+  const modalities = useModalities();
+  const birth = useWatch({ control, name: 'birth' });
+  const modalityId = useWatch({ control, name: 'modality_id' });
+  const { field: graduation, fieldState: graduationState } = useController({ control, name: 'graduation' });
+  const age = ageFromText(birth);
+  const options = modalities.data ? athleteModalities(modalities.data) : [];
+  const modality = options.find((m) => m.id === modalityId);
+  // Se a idade mudar, some a faixa que não vale mais para ela
+  const current = graduation.value ?? { rank_id: null, degree: null };
+  const valid = modality ? keepValidGraduation(modality, age, current) : current;
+  const setGraduation = graduation.onChange;
+  useEffect(() => {
+    if (valid.rank_id !== current.rank_id || valid.degree !== current.degree) setGraduation(valid);
+  }, [valid.rank_id, valid.degree, current.rank_id, current.degree, setGraduation, valid]);
+
+  return (
+    <>
+      <Controller
+        control={control}
+        name="full_name"
+        render={({ field, fieldState }) => (
+          <TextField
+            label="Nome completo"
+            autoCapitalize="words"
+            autoComplete="name"
+            textContentType="name"
+            value={field.value}
+            onChangeText={field.onChange}
+            error={fieldState.error?.message}
+          />
+        )}
+      />
+      <Controller
+        control={control}
+        name="birth"
+        render={({ field, fieldState }) => (
+          <BirthDateField value={field.value ?? ''} onChange={field.onChange} error={fieldState.error?.message} />
+        )}
+      />
+      <Controller
+        control={control}
+        name="sex"
+        render={({ field, fieldState }) => <SexPicker value={field.value} onChange={field.onChange} error={fieldState.error?.message} />}
+      />
+      {modalities.data ? (
+        <Controller
+          control={control}
+          name="modality_id"
+          render={({ field, fieldState }) => (
+            <ModalitySelect
+              modalities={options}
+              value={field.value}
+              onChange={(id) => {
+                field.onChange(id);
+                if (id !== field.value) setGraduation({ rank_id: null, degree: null });
+              }}
+              error={fieldState.error?.message}
+            />
+          )}
+        />
+      ) : (
+        <Loading />
+      )}
+      {modality ? (
+        <GraduationPicker
+          modality={modality}
+          age={age}
+          value={valid}
+          onChange={setGraduation}
+          error={graduationState.error?.message}
+        />
+      ) : null}
+      <Controller
+        control={control}
+        name="home_gym"
+        render={({ field }) => <HomeGymPicker value={field.value} onChange={field.onChange} />}
+      />
+    </>
   );
 }
 
@@ -266,11 +325,11 @@ function GymFields({ control }: { control: Control<RegisterValues> }) {
 
       <SectionTitle>Open mat (opcional)</SectionTitle>
       {field('head_instructor', 'Professor(a) responsável', { autoCapitalize: 'words', placeholder: 'Ex.: Prof. Ana Souza' })}
-      <Text style={font.label}>Formato e taxa</Text>
+      <Text style={font.label}>Taxa de visitante</Text>
       <Controller
         control={control}
-        name="open_mat_tags"
-        render={({ field: f }) => <OpenMatTagPicker value={f.value ?? []} onChange={f.onChange} />}
+        name="visitor_fee"
+        render={({ field: f }) => <VisitorFeePicker value={f.value ?? EMPTY_VISITOR_FEE} onChange={f.onChange} />}
       />
 
       <SectionTitle>Contato</SectionTitle>

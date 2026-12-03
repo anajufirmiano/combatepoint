@@ -71,51 +71,18 @@ async def test_mural_author_and_host_can_delete(client, gym_owner, db):
 # --- Perfis -------------------------------------------------------------------------
 
 
-async def test_gym_profile_extra_fields(client, gym_owner, athlete):
+async def test_gym_head_instructor_and_whatsapp(client, gym_owner):
     gym = await create_gym(client, gym_owner, name="Copa Fight")
     assert gym["head_instructor"] is None
-    assert gym["open_mat_tags"] == []
     assert gym["is_verified"] is False
-
     r = await client.patch(
         f"/api/v1/gyms/{gym['id']}",
         headers=auth(gym_owner),
-        json={
-            "head_instructor": "  Prof.  Ana Souza ",
-            "whatsapp": "21999990000",
-            "open_mat_tags": ["no_gi", "kimono", "free", "kimono"],
-        },
+        json={"head_instructor": "  Prof.  Ana Souza ", "whatsapp": "21999990000"},
     )
     assert r.status_code == 200, r.text
-    body = r.json()
-    assert body["head_instructor"] == "Prof. Ana Souza"
-    assert body["whatsapp"] == "21999990000"
-    assert body["open_mat_tags"] == ["no_gi", "kimono", "free"]
-
-    item = (
-        await client.get("/api/v1/gyms/directory", headers=auth(athlete), params={"q": "copa"})
-    ).json()[0]
-    assert item["open_mat_tags"] == ["no_gi", "kimono", "free"]
-    assert item["is_verified"] is False
-
-    # Gratuito e Taxa de visitante não combinam
-    r = await client.patch(
-        f"/api/v1/gyms/{gym['id']}",
-        headers=auth(gym_owner),
-        json={"open_mat_tags": ["free", "visitor_fee"]},
-    )
-    assert r.status_code == 422
-    r = await client.patch(
-        f"/api/v1/gyms/{gym['id']}", headers=auth(gym_owner), json={"open_mat_tags": ["sauna"]}
-    )
-    assert r.status_code == 422
-    # limpar
-    r = await client.patch(
-        f"/api/v1/gyms/{gym['id']}",
-        headers=auth(gym_owner),
-        json={"open_mat_tags": None, "head_instructor": ""},
-    )
-    assert r.json()["open_mat_tags"] == [] and r.json()["head_instructor"] is None
+    assert r.json()["head_instructor"] == "Prof. Ana Souza"
+    assert r.json()["whatsapp"] == "21999990000"
 
 
 async def test_verified_badge_comes_from_database(client, gym_owner, athlete, db):
@@ -138,40 +105,6 @@ async def test_verified_badge_comes_from_database(client, gym_owner, athlete, db
     )
     assert r.status_code == 200
     assert r.json()["is_verified"] is True
-
-
-async def test_gym_signup_accepts_new_fields(client):
-    tokens = await register(
-        client,
-        "nova@example.com",
-        "gym",
-        gym=signup_gym(head_instructor="Mestre Léo", open_mat_tags=["kimono", "visitor_fee"]),
-    )
-    gyms = (await client.get("/api/v1/me/gyms", headers=auth(tokens))).json()
-    assert gyms[0]["head_instructor"] == "Mestre Léo"
-    assert gyms[0]["open_mat_tags"] == ["kimono", "visitor_fee"]
-
-
-async def test_athlete_experience_level(client, athlete, gym_owner):
-    r = await client.put(
-        "/api/v1/me/athlete-profile",
-        headers=auth(athlete),
-        json={**PROFILE, "experience_level": "  Faixa   azul "},
-    )
-    assert r.status_code == 200, r.text
-    assert r.json()["experience_level"] == "Faixa azul"
-    me = (await client.get("/api/v1/me", headers=auth(athlete))).json()
-    seen = (await client.get(f"/api/v1/athletes/{me['id']}", headers=auth(gym_owner))).json()
-    assert seen["experience_level"] == "Faixa azul"
-    # opcional
-    r = await client.put("/api/v1/me/athlete-profile", headers=auth(athlete), json={**PROFILE})
-    assert r.json()["experience_level"] is None
-    r = await client.put(
-        "/api/v1/me/athlete-profile",
-        headers=auth(athlete),
-        json={**PROFILE, "experience_level": "x" * 61},
-    )
-    assert r.status_code == 422
 
 
 # --- Telegram -----------------------------------------------------------------------

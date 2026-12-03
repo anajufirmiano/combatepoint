@@ -9,13 +9,15 @@ from tests.conftest import (
 
 ATHLETE_PROFILE = {
     "full_name": "Ana Júlia",
+    "birth_date": "1994-03-10",
+    "sex": "female",
     "city": "Rio de Janeiro",
     "neighborhood": "Botafogo",
     "home_location": COPACABANA,
     "approx_weight_kg": "64.5",
     "modalities": [
         {"modality_id": 1, "rank_id": 2, "experience_months": 36},  # BJJ faixa azul
-        {"modality_id": 5, "experience_months": 18},  # Muay Thai
+        {"modality_id": 4, "experience_months": 18},  # Wrestling (sem graduação)
     ],
 }
 
@@ -32,7 +34,7 @@ async def test_catalog(client, athlete):
         "taekwondo",
         "mma",
     ]
-    assert [r["name"] for r in mods[0]["ranks"]][:2] == ["Branca", "Azul"]
+    assert [r["name"] for r in mods[0]["ranks"]][:2] == ["Branca", "Cinza"]
     equipment = (await client.get("/api/v1/catalog/equipment")).json()
     assert {"luva_16oz", "caneleira", "protetor_bucal", "capacete"} <= {
         e["slug"] for e in equipment
@@ -51,9 +53,9 @@ async def test_athlete_profile_upsert_and_completion(client, athlete):
     assert me["profile_completed"] is True
 
     # update substitui as modalidades
-    payload = {**ATHLETE_PROFILE, "modalities": [{"modality_id": 6, "experience_months": 6}]}
+    payload = {**ATHLETE_PROFILE, "modalities": [{"modality_id": 4, "experience_months": 6}]}
     r = await client.put("/api/v1/me/athlete-profile", headers=auth(athlete), json=payload)
-    assert [m["modality"]["slug"] for m in r.json()["modalities"]] == ["boxing"]
+    assert [m["modality"]["slug"] for m in r.json()["modalities"]] == ["wrestling"]
 
 
 async def test_rank_must_belong_to_modality(client, athlete):

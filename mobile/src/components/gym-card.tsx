@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { GymDirectoryItem } from '@/api/types';
 import { InstagramChip } from '@/components/gym/instagram-chip';
-import { OpenMatTags, VerifiedBadge } from '@/components/gym/profile-extras';
+import { VerifiedBadge } from '@/components/gym/profile-extras';
 import { Icon } from '@/components/icon';
 import { ModalityTag } from '@/components/tags';
 import { Text } from '@/components/text';
@@ -59,7 +59,11 @@ export function GymCard({ gym }: { gym: GymDirectoryItem }) {
               ))}
             </View>
           ) : null}
-          <OpenMatTags tags={gym.open_mat_tags} />
+          {gym.visitor_fee ? (
+            <Text style={[styles.fee, gym.visitor_fee === 'free' && styles.feeFree]}>
+              {gym.visitor_fee === 'free' ? 'Gratuito para visitantes' : 'Taxa de visitante'}
+            </Text>
+          ) : null}
 
           <View style={styles.footer}>
             <Text style={styles.next} numberOfLines={1}>
@@ -82,6 +86,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
+  fee: { fontFamily: fonts.bodySemi, fontSize: 12, color: colors.textSecondary },
+  feeFree: { color: colors.success },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   cover: { height: 120, backgroundColor: colors.surfaceElevated },
   content: { gap: spacing.md, padding: spacing.lg },
