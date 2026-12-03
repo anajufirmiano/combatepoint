@@ -51,6 +51,27 @@ services:
       start_period: 30s
     networks: [interna]
 
+  # Exportação para o Databricks (scripts/sync_databricks.py). Não sobe com o "up":
+  # rode sob demanda ou pelo cron da VPS:
+  #   docker compose --env-file backend/.env.prod -f docker-compose.prod.yml run --rm databricks-sync
+  databricks-sync:
+    image: ghcr.io/astral-sh/uv:0.11.32-python3.13-trixie-slim
+    profiles: ["databricks"]
+    env_file: ./backend/.env.prod
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-combatepoint}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-combatepoint}
+      UV_PROJECT_ENVIRONMENT: /cache/venv
+      UV_CACHE_DIR: /cache/uv
+      PYTHONDONTWRITEBYTECODE: "1"
+    working_dir: /src
+    volumes:
+      - ./backend:/src:ro
+      - databricks_cache:/cache   # dependências instaladas, reaproveitadas entre execuções
+    command: uv run --frozen --no-dev --group databricks python -m scripts.sync_databricks
+    depends_on:
+      db: { condition: service_healthy }
+    networks: [interna]
+
   caddy:
     image: caddy:2.8-alpine
     restart: unless-stopped
@@ -75,3 +96,4 @@ volumes:
   uploads:   # fotos (avatares, capas, mural) quando STORAGE_BACKEND=local
   caddy_data:
   caddy_config:
+  databricks_cache:
