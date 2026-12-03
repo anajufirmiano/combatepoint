@@ -2,7 +2,7 @@ from fastapi import APIRouter, HTTPException, Query, status
 
 from app.core.deps import DB, AthleteUser, CurrentUser, GymUser
 from app.schemas.athlete import AthleteProfileIn, AthleteProfileOut
-from app.schemas.auth import UserOut
+from app.schemas.auth import HomeGymIn, UserOut
 from app.schemas.event import GymAgendaItem
 from app.schemas.gym import GymOut
 from app.services import athletes, auth, gyms, occurrences
@@ -13,6 +13,12 @@ router = APIRouter(prefix="/me", tags=["me"])
 @router.get("", response_model=UserOut)
 async def me(user: CurrentUser, db: DB):
     return await auth.user_out(db, user)
+
+
+@router.put("/home-gym", response_model=UserOut)
+async def put_my_home_gym(data: HomeGymIn, user: AthleteUser, db: DB):
+    """Academia que o atleta frequenta: uma cadastrada (id) ou só o nome digitado."""
+    return await auth.set_home_gym(db, user, data)
 
 
 @router.get("/athlete-profile", response_model=AthleteProfileOut)

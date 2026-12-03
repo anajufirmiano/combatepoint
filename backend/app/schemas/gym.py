@@ -1,9 +1,27 @@
+import re
 import uuid
+from datetime import datetime
 
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, field_validator
 
 from app.schemas.catalog import ModalityBrief
 from app.schemas.common import LatLng
+
+_INSTAGRAM = re.compile(r"^[A-Za-z0-9._]{1,30}$")
+
+
+def normalize_instagram(value: str | None) -> str | None:
+    """Aceita "@academia", "academia" ou o link do perfil; guarda só o usuário."""
+    if value is None:
+        return None
+    v = value.strip()
+    v = re.sub(r"^(https?://)?(www\.)?instagram\.com/", "", v, flags=re.IGNORECASE)
+    v = v.split("?")[0].strip("/").lstrip("@")
+    if not v:
+        return None
+    if not _INSTAGRAM.match(v):
+        raise ValueError("Instagram inválido: use o @ da academia (letras, números, . e _)")
+    return v
 
 
 class GymBase(BaseModel):
@@ -23,6 +41,8 @@ class GymBase(BaseModel):
     instagram: str | None = None
     website: str | None = None
     house_rules: str | None = Field(default=None, max_length=4000)
+
+    _instagram = field_validator("instagram")(classmethod(lambda cls, v: normalize_instagram(v)))
 
 
 class GymCreate(GymBase):
@@ -49,6 +69,8 @@ class GymUpdate(BaseModel):
     house_rules: str | None = None
     modality_ids: list[int] | None = Field(default=None, min_length=1)
 
+    _instagram = field_validator("instagram")(classmethod(lambda cls, v: normalize_instagram(v)))
+
 
 class GymOut(GymBase):
     id: uuid.UUID
@@ -72,3 +94,22 @@ class GymBrief(BaseModel):
 class GymNearbyOut(GymBrief):
     distance_m: float
     modalities: list[ModalityBrief]
+
+
+class GymLookupOut(BaseModel):
+    """Busca pública (cadastro do atleta): só o necessário para escolher a academia."""
+
+    id: uuid.UUID
+    name: str
+    neighborhood: str | None
+    city: str
+    state: str
+
+
+class GymDirectoryItem(GymBrief):
+    state: str
+    instagram: str | None
+    modalities: list[ModalityBrief]
+    distance_m: float | None = None
+    open_mat_today: bool = False
+    next_occurrence_at: datetime | None = None

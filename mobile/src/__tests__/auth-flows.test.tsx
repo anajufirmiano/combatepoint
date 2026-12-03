@@ -4,7 +4,7 @@ import ForgotPassword from '@/app/(auth)/forgot-password';
 import Login from '@/app/(auth)/login';
 import Register from '@/app/(auth)/register';
 import ResetPassword from '@/app/(auth)/reset-password';
-import { registerSchema, resetSchema } from '@/lib/auth-forms';
+import { normalizeInstagram, registerBody, registerSchema, resetSchema } from '@/lib/auth-forms';
 
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
@@ -19,6 +19,22 @@ jest.mock('@/api/client', () => ({
   api: { POST: (...a: unknown[]) => mockPost(...a) },
   errorMessage: (e: { detail?: string }) => e?.detail ?? 'Algo deu errado. Tente de novo.',
 }));
+
+const MODALITIES = [
+  { id: 1, slug: 'bjj', name: 'Jiu-Jitsu', category: 'grappling', ranks: [] },
+  { id: 5, slug: 'muay-thai', name: 'Muay Thai', category: 'striking', ranks: [] },
+];
+const LOOKUP = [{ id: 'g1', name: 'Leão BJJ', neighborhood: 'Manilha', city: 'Itaboraí', state: 'RJ' }];
+jest.mock('@/api/queries', () => ({
+  useModalities: () => ({ data: MODALITIES }),
+  useGymLookup: (q: string) => ({ data: q.trim().length >= 2 ? LOOKUP : [], isFetching: false }),
+}));
+const mockLocation = { location: { lat: -22.74, lng: -42.86 }, granted: true, ready: true };
+jest.mock('@/hooks/use-location', () => ({
+  FALLBACK_LOCATION: { lat: -22.9519, lng: -43.184 },
+  useCurrentLocation: () => mockLocation,
+}));
+jest.mock('@/components/location-picker', () => ({ LocationPicker: () => null }));
 
 const mockSignIn = jest.fn();
 jest.mock('@/stores/session', () => ({
@@ -39,22 +55,66 @@ beforeEach(() => {
 });
 
 describe('validação dos formulários', () => {
-  const valid = {
+  const access = { email: 'ana@example.com', password: 'senha-forte-123', confirm: 'senha-forte-123' };
+  const athlete = { ...access, role: 'athlete' as const, full_name: 'Ana Júlia' };
+  const gym = {
+    ...access,
     role: 'gym' as const,
-    full_name: 'Ana Júlia',
-    email: 'ana@example.com',
-    password: 'senha-forte-123',
-    confirm: 'senha-forte-123',
+    gym_name: 'Leão BJJ',
+    street: 'Rua 1',
+    number: '10',
+    neighborhood: 'Manilha',
+    city: 'Itaboraí',
+    state: 'rj',
+    modality_ids: [1],
+    instagram: '@leao.bjj',
   };
 
-  it('cadastro exige nome, senha de 8+ e confirmação igual', () => {
-    expect(registerSchema.safeParse(valid).success).toBe(true);
-    const r = registerSchema.safeParse({ ...valid, full_name: ' A ', confirm: 'outra-senha' });
+  it('atleta exige nome, senha de 8+ e confirmação igual', () => {
+    expect(registerSchema.safeParse(athlete).success).toBe(true);
+    const r = registerSchema.safeParse({ ...athlete, full_name: ' A ', confirm: 'outra-senha' });
     expect(r.success).toBe(false);
     const msgs = r.error!.issues.map((i) => i.message);
     expect(msgs).toContain('Informe seu nome completo');
     expect(msgs).toContain('As senhas não conferem');
-    expect(registerSchema.safeParse({ ...valid, password: 'curta', confirm: 'curta' }).success).toBe(false);
+    expect(registerSchema.safeParse({ ...athlete, password: 'curta', confirm: 'curta' }).success).toBe(false);
+  });
+
+  it('academia exige nome da academia, endereço, UF e modalidade; não pede nome completo', () => {
+    expect(registerSchema.safeParse(gym).success).toBe(true);
+    const r = registerSchema.safeParse({ ...gym, gym_name: '', city: '', state: 'R', modality_ids: [] });
+    const msgs = r.error!.issues.map((i) => i.message);
+    expect(msgs).toEqual(
+      expect.arrayContaining([
+        'Informe o nome da academia',
+        'Informe a cidade',
+        'UF com 2 letras',
+        'Escolha pelo menos uma modalidade',
+      ]),
+    );
+    expect(msgs).not.toContain('Informe seu nome completo');
+    expect(registerSchema.safeParse({ ...gym, instagram: 'nome com espaço' }).success).toBe(false);
+  });
+
+  it('Instagram aceita @, nome ou link e guarda só o usuário', () => {
+    expect(normalizeInstagram('@leao.bjj')).toBe('leao.bjj');
+    expect(normalizeInstagram('https://www.instagram.com/leao_bjj/?hl=pt')).toBe('leao_bjj');
+    expect(normalizeInstagram('   ')).toBeNull();
+  });
+
+  it('monta o corpo do cadastro de cada perfil', () => {
+    const point = { lat: -22.74, lng: -42.86 };
+    expect(registerBody({ ...athlete, home_gym: { id: null, name: ' Equipe X ' } }, point)).toEqual({
+      email: 'ana@example.com',
+      password: 'senha-forte-123',
+      role: 'athlete',
+      full_name: 'Ana Júlia',
+      home_gym_id: null,
+      home_gym_name: 'Equipe X',
+    });
+    const body = registerBody(gym, point);
+    expect(body.full_name).toBeUndefined();
+    expect(body.gym).toMatchObject({ name: 'Leão BJJ', state: 'RJ', instagram: 'leao.bjj', location: point, modality_ids: [1] });
   });
 
   it('redefinição exige código de 6 números', () => {
@@ -76,29 +136,87 @@ describe('tela de login', () => {
 });
 
 describe('cadastro', () => {
-  const fill = async () => {
-    await fireEvent.press(screen.getByRole('radio', { name: 'Academia / Organizador' }));
-    await fireEvent.changeText(screen.getByLabelText('Nome completo'), 'Ana Júlia');
+  const fillAccess = async () => {
     await fireEvent.changeText(screen.getByLabelText('E-mail'), 'ana@example.com');
     await fireEvent.changeText(screen.getByLabelText('Senha'), 'senha-forte-123');
     await fireEvent.changeText(screen.getByLabelText('Confirmar senha'), 'senha-forte-123');
   };
 
-  it('cria a conta com nome e perfil e já entra', async () => {
+  it('atleta escolhe a academia que frequenta e já entra', async () => {
     mockPost.mockResolvedValue({ data: AUTH });
     await render(<Register />);
-    await fill();
+    await fireEvent.changeText(screen.getByLabelText('Nome completo'), 'Ana Júlia');
+    const gymField = screen.getByLabelText('Academia que frequenta (opcional)');
+    await fireEvent(gymField, 'focus');
+    await fireEvent.changeText(gymField, 'leao');
+    await fireEvent.press(screen.getByRole('button', { name: 'Leão BJJ' }));
+    expect(screen.getByLabelText('Academia vinculada: Leão BJJ')).toBeTruthy();
+    await fillAccess();
     await fireEvent.press(screen.getByRole('button', { name: 'Criar conta' }));
     await waitFor(() => expect(mockSignIn).toHaveBeenCalledWith(AUTH));
     expect(mockPost).toHaveBeenCalledWith('/api/v1/auth/register', {
-      body: { role: 'gym', full_name: 'Ana Júlia', email: 'ana@example.com', password: 'senha-forte-123' },
+      body: {
+        role: 'athlete',
+        full_name: 'Ana Júlia',
+        email: 'ana@example.com',
+        password: 'senha-forte-123',
+        home_gym_id: 'g1',
+        home_gym_name: null,
+      },
     });
+  });
+
+  it('academia troca "Nome completo" por "Nome da Academia" e envia endereço, modalidades e Instagram', async () => {
+    mockPost.mockResolvedValue({ data: { ...AUTH, user: { ...AUTH.user, role: 'gym' } } });
+    await render(<Register />);
+    await fireEvent.press(screen.getByRole('radio', { name: 'Academia / Organizador' }));
+    expect(screen.queryByLabelText('Nome completo')).toBeNull();
+    await fireEvent.changeText(screen.getByLabelText('Nome da Academia'), 'Leão BJJ');
+    await fireEvent.changeText(screen.getByLabelText('Rua'), 'Rua Um');
+    await fireEvent.changeText(screen.getByLabelText('Número'), '10');
+    await fireEvent.changeText(screen.getByLabelText('Bairro'), 'Manilha');
+    await fireEvent.changeText(screen.getByLabelText('Cidade'), 'Itaboraí');
+    await fireEvent.changeText(screen.getByLabelText('UF'), 'rj');
+    await fireEvent.press(screen.getByRole('button', { name: 'Jiu-Jitsu' }));
+    await fireEvent.changeText(screen.getByLabelText('Instagram da academia'), '@leao.bjj');
+    await fillAccess();
+    await fireEvent.press(screen.getByRole('button', { name: 'Criar conta' }));
+    await waitFor(() => expect(mockSignIn).toHaveBeenCalled());
+    expect(mockPost).toHaveBeenCalledWith('/api/v1/auth/register', {
+      body: {
+        role: 'gym',
+        email: 'ana@example.com',
+        password: 'senha-forte-123',
+        gym: {
+          name: 'Leão BJJ',
+          street: 'Rua Um',
+          number: '10',
+          neighborhood: 'Manilha',
+          city: 'Itaboraí',
+          state: 'RJ',
+          location: { lat: -22.74, lng: -42.86 },
+          modality_ids: [1],
+          instagram: 'leao.bjj',
+        },
+      },
+    });
+  });
+
+  it('academia sem modalidade não envia', async () => {
+    await render(<Register />);
+    await fireEvent.press(screen.getByRole('radio', { name: 'Academia / Organizador' }));
+    await fireEvent.changeText(screen.getByLabelText('Nome da Academia'), 'Leão BJJ');
+    await fillAccess();
+    await fireEvent.press(screen.getByRole('button', { name: 'Criar conta' }));
+    expect(await screen.findByText('Escolha pelo menos uma modalidade')).toBeTruthy();
+    expect(mockPost).not.toHaveBeenCalled();
   });
 
   it('mostra o erro de e-mail já cadastrado', async () => {
     mockPost.mockResolvedValue({ data: undefined, error: { detail: 'E-mail já cadastrado' } });
     await render(<Register />);
-    await fill();
+    await fireEvent.changeText(screen.getByLabelText('Nome completo'), 'Ana Júlia');
+    await fillAccess();
     await fireEvent.press(screen.getByRole('button', { name: 'Criar conta' }));
     expect(await screen.findByText('E-mail já cadastrado')).toBeTruthy();
     expect(mockSignIn).not.toHaveBeenCalled();
@@ -106,7 +224,8 @@ describe('cadastro', () => {
 
   it('não envia se as senhas não conferem', async () => {
     await render(<Register />);
-    await fill();
+    await fireEvent.changeText(screen.getByLabelText('Nome completo'), 'Ana Júlia');
+    await fillAccess();
     await fireEvent.changeText(screen.getByLabelText('Confirmar senha'), 'diferente-123');
     await fireEvent.press(screen.getByRole('button', { name: 'Criar conta' }));
     expect(await screen.findByText('As senhas não conferem')).toBeTruthy();

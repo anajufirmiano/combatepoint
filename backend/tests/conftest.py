@@ -96,16 +96,32 @@ def next_weekday(weekday: int, weeks_ahead: int = 1) -> date:
     return today + timedelta(days=days + 7 * (weeks_ahead - 1))
 
 
-async def register(client: AsyncClient, email: str, role: str) -> dict:
-    r = await client.post(
-        "/api/v1/auth/register",
-        json={
-            "full_name": "Pessoa Teste",
-            "email": email,
-            "password": "senha-forte-123",
-            "role": role,
-        },
-    )
+MANAUS = {"lat": -3.1190, "lng": -60.0217}  # longe de tudo: não interfere nas buscas
+
+
+def signup_gym(name: str = "Academia do Cadastro", **overrides) -> dict:
+    """Dados de academia exigidos no cadastro do perfil Academia / Organizador."""
+    return {
+        "name": name,
+        "street": "Rua do Cadastro",
+        "number": "1",
+        "neighborhood": "Centro",
+        "city": "Manaus",
+        "state": "AM",
+        "location": MANAUS,
+        "modality_ids": [3],
+        **overrides,
+    }
+
+
+async def register(client: AsyncClient, email: str, role: str, **extra) -> dict:
+    payload = {"email": email, "password": "senha-forte-123", "role": role}
+    if role == "gym":
+        payload["gym"] = signup_gym()
+    else:
+        payload["full_name"] = "Pessoa Teste"
+    payload.update(extra)
+    r = await client.post("/api/v1/auth/register", json=payload)
     assert r.status_code == 201, r.text
     return r.json()
 

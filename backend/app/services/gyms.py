@@ -2,15 +2,26 @@ import re
 import secrets
 import unicodedata
 import uuid
+from datetime import UTC, datetime, time, timedelta
+from typing import Literal
+from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException, status
-from sqlalchemy import exists, func, select
+from sqlalchemy import and_, exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import Gym, User, gym_modalities
-from app.models.enums import MediaPurpose
+from app.models import Event, EventOccurrence, FavoriteGym, Gym, User, gym_modalities
+from app.models.enums import EventStatus, MediaPurpose, OccurrenceStatus
 from app.schemas.catalog import ModalityBrief
-from app.schemas.gym import GymBrief, GymCreate, GymNearbyOut, GymOut, GymUpdate
+from app.schemas.gym import (
+    GymBrief,
+    GymCreate,
+    GymDirectoryItem,
+    GymLookupOut,
+    GymNearbyOut,
+    GymOut,
+    GymUpdate,
+)
 from app.services import catalog
 from app.services.geo import geog_point, to_latlng, to_wkt_point
 from app.services.storage import media_url
@@ -43,7 +54,7 @@ async def get_owned_gym(db: AsyncSession, gym_id: uuid.UUID, user: User) -> Gym:
     return gym
 
 
-async def create_gym(db: AsyncSession, owner: User, data: GymCreate) -> Gym:
+async def create_gym(db: AsyncSession, owner: User, data: GymCreate, *, commit: bool = True) -> Gym:
     modalities = await catalog.load_modalities(db, data.modality_ids)
     fields = data.model_dump(exclude={"modality_ids", "location"})
     fields["state"] = fields["state"].upper()
@@ -55,6 +66,9 @@ async def create_gym(db: AsyncSession, owner: User, data: GymCreate) -> Gym:
         modalities=modalities,
     )
     db.add(gym)
+    if not commit:
+        await db.flush()
+        return gym
     await db.commit()
     await db.refresh(gym)
     return gym
@@ -124,6 +138,114 @@ async def nearby(
         )
         for gym, dist in rows
     ]
+
+
+def _text_filter(q: str):
+    """Cada palavra precisa aparecer no nome, bairro ou cidade (sem diferenciar acento)."""
+    columns = [Gym.name, Gym.neighborhood, Gym.city]
+    conditions = []
+    for term in q.split():
+        pattern = func.unaccent(f"%{term}%")
+        conditions.append(or_(*(func.unaccent(c).ilike(pattern) for c in columns)))
+    return and_(*conditions)
+
+
+async def lookup(db: AsyncSession, q: str, limit: int = 10) -> list[GymLookupOut]:
+    """Autocomplete do cadastro do atleta ("Academia que frequenta")."""
+    stmt = select(Gym).where(_text_filter(q)).order_by(Gym.name).limit(limit)
+    return [
+        GymLookupOut(id=g.id, name=g.name, neighborhood=g.neighborhood, city=g.city, state=g.state)
+        for g in await db.scalars(stmt)
+    ]
+
+
+def _today_bounds(tz: str) -> tuple[datetime, datetime]:
+    zone = ZoneInfo(tz)
+    today = datetime.now(zone).date()
+    start = datetime.combine(today, time.min, zone)
+    return start.astimezone(UTC), (start + timedelta(days=1)).astimezone(UTC)
+
+
+async def directory(
+    db: AsyncSession,
+    *,
+    viewer: User,
+    q: str | None,
+    lat: float | None,
+    lng: float | None,
+    sort: Literal["distance", "name"],
+    modality_id: int | None,
+    favorites: bool,
+    tz: str,
+    limit: int,
+    offset: int,
+) -> list[GymDirectoryItem]:
+    """Diretório de academias: busca por nome/bairro/cidade ou ordem por proximidade."""
+    now = datetime.now(UTC)
+    day_start, day_end = _today_bounds(tz)
+    upcoming = (
+        select(EventOccurrence.starts_at)
+        .join(Event, Event.id == EventOccurrence.event_id)
+        .where(
+            EventOccurrence.gym_id == Gym.id,
+            EventOccurrence.status == OccurrenceStatus.SCHEDULED,
+            Event.status == EventStatus.PUBLISHED,
+        )
+    )
+    # Treino livre hoje que ainda não terminou
+    open_today = exists(
+        upcoming.where(
+            EventOccurrence.starts_at >= day_start,
+            EventOccurrence.starts_at < day_end,
+            EventOccurrence.ends_at > now,
+        )
+    ).label("open_mat_today")
+    next_at = (
+        upcoming.where(EventOccurrence.ends_at > now)
+        .order_by(EventOccurrence.starts_at)
+        .limit(1)
+        .scalar_subquery()
+        .label("next_occurrence_at")
+    )
+    has_point = lat is not None and lng is not None
+    distance = func.ST_Distance(Gym.location, geog_point(lat, lng)) if has_point else None
+    cols = [Gym, open_today, next_at]
+    if distance is not None:
+        cols.append(distance.label("distance_m"))
+    stmt = select(*cols)
+    if q:
+        stmt = stmt.where(_text_filter(q))
+    if modality_id is not None:
+        stmt = stmt.where(
+            exists().where(
+                gym_modalities.c.gym_id == Gym.id, gym_modalities.c.modality_id == modality_id
+            )
+        )
+    if favorites:
+        stmt = stmt.where(
+            exists().where(FavoriteGym.gym_id == Gym.id, FavoriteGym.athlete_id == viewer.id)
+        )
+    if sort == "distance" and distance is not None:
+        stmt = stmt.order_by(distance, Gym.name)
+    else:
+        stmt = stmt.order_by(func.unaccent(Gym.name), Gym.id)
+    stmt = stmt.limit(limit).offset(offset)
+    items = []
+    for row in (await db.execute(stmt)).all():
+        gym, is_open, next_occ = row[0], row[1], row[2]
+        dist = row[3] if distance is not None else None
+        items.append(
+            GymDirectoryItem(
+                **gym_brief(gym).model_dump(),
+                state=gym.state,
+                instagram=gym.instagram,
+                modalities=[ModalityBrief.model_validate(m) for m in gym.modalities],
+                distance_m=round(dist, 1) if dist is not None else None,
+                open_mat_today=bool(is_open),
+                next_occurrence_at=next_occ.astimezone(ZoneInfo(tz)) if next_occ else None,
+            )
+        )
+    return items
 
 
 def gym_brief(gym: Gym) -> GymBrief:

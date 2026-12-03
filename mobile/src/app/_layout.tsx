@@ -101,6 +101,7 @@ export default function RootLayout() {
             <Stack.Screen name="settings/index" options={{ title: 'Configurações' }} />
             <Stack.Screen name="settings/profile" options={{ title: 'Editar perfil' }} />
             <Stack.Screen name="settings/gym" options={{ title: 'Editar academia' }} />
+            <Stack.Screen name="settings/home-gym" options={{ title: 'Academia que frequenta' }} />
             <Stack.Screen name="settings/areas" options={{ title: 'Áreas de alerta' }} />
             <Stack.Screen name="settings/area/[id]" options={{ presentation: 'modal', title: 'Área de alerta' }} />
             <Stack.Screen name="settings/blocked" options={{ title: 'Bloqueados' }} />

@@ -273,6 +273,53 @@
         ]
       }
     },
+    "/api/v1/me/home-gym": {
+      "put": {
+        "tags": [
+          "me"
+        ],
+        "summary": "Put My Home Gym",
+        "description": "Academia que o atleta frequenta: uma cadastrada (id) ou só o nome digitado.",
+        "operationId": "put_my_home_gym_api_v1_me_home_gym_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HomeGymIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/me/athlete-profile": {
       "get": {
         "tags": [
@@ -676,6 +723,238 @@
                     "$ref": "#/components/schemas/GymNearbyOut"
                   },
                   "title": "Response Nearby Gyms Api V1 Gyms Nearby Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/gyms/lookup": {
+      "get": {
+        "tags": [
+          "gyms"
+        ],
+        "summary": "Lookup Gyms",
+        "description": "Público: usado no cadastro do atleta para escolher a academia que frequenta.",
+        "operationId": "lookup_gyms_api_v1_gyms_lookup_get",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 80,
+              "title": "Q"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 20,
+              "minimum": 1,
+              "default": 10,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GymLookupOut"
+                  },
+                  "title": "Response Lookup Gyms Api V1 Gyms Lookup Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/gyms/directory": {
+      "get": {
+        "tags": [
+          "gyms"
+        ],
+        "summary": "Gym Directory",
+        "description": "Aba Academias: busca textual (ignora acentos) e ordem por distância do GPS.",
+        "operationId": "gym_directory_api_v1_gyms_directory_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Nome, bairro ou cidade",
+              "title": "Q"
+            },
+            "description": "Nome, bairro ou cidade"
+          },
+          {
+            "name": "lat",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 90,
+                  "minimum": -90
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lat"
+            }
+          },
+          {
+            "name": "lng",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 180,
+                  "minimum": -180
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lng"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "distance",
+                "name"
+              ],
+              "type": "string",
+              "default": "distance",
+              "title": "Sort"
+            }
+          },
+          {
+            "name": "modality_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Modality Id"
+            }
+          },
+          {
+            "name": "favorites",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Favorites"
+            }
+          },
+          {
+            "name": "tz",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "America/Sao_Paulo",
+              "title": "Tz"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 30,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GymDirectoryItem"
+                  },
+                  "title": "Response Gym Directory Api V1 Gyms Directory Get"
                 }
               }
             }
@@ -3513,6 +3792,136 @@
         ]
       }
     },
+    "/api/v1/ranking/athletes": {
+      "get": {
+        "tags": [
+          "ranking"
+        ],
+        "summary": "Athlete Ranking",
+        "description": "10 pts por check-in validado + 5 pts por academia diferente além da primeira.",
+        "operationId": "athlete_ranking_api_v1_ranking_athletes_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "period",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "month",
+                "all"
+              ],
+              "type": "string",
+              "default": "month",
+              "title": "Period"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AthleteRankingOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ranking/gyms": {
+      "get": {
+        "tags": [
+          "ranking"
+        ],
+        "summary": "Gym Ranking",
+        "description": "20 pts por treino livre realizado (com check-in) + 5 pts por check-in recebido.",
+        "operationId": "gym_ranking_api_v1_ranking_gyms_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "period",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "month",
+                "all"
+              ],
+              "type": "string",
+              "default": "month",
+              "title": "Period"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GymRankingOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "tags": [
@@ -3827,6 +4236,102 @@
           "modalities"
         ],
         "title": "AthleteProfileOut"
+      },
+      "AthleteRankingEntry": {
+        "properties": {
+          "position": {
+            "type": "integer",
+            "title": "Position"
+          },
+          "athlete_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Athlete Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "avatar_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avatar Url"
+          },
+          "home_gym_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Home Gym Name"
+          },
+          "trainings": {
+            "type": "integer",
+            "title": "Trainings"
+          },
+          "distinct_gyms": {
+            "type": "integer",
+            "title": "Distinct Gyms"
+          },
+          "points": {
+            "type": "integer",
+            "title": "Points"
+          }
+        },
+        "type": "object",
+        "required": [
+          "position",
+          "athlete_id",
+          "name",
+          "trainings",
+          "distinct_gyms",
+          "points"
+        ],
+        "title": "AthleteRankingEntry"
+      },
+      "AthleteRankingOut": {
+        "properties": {
+          "period": {
+            "type": "string",
+            "enum": [
+              "month",
+              "all"
+            ],
+            "title": "Period"
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/AthleteRankingEntry"
+            },
+            "type": "array",
+            "title": "Entries"
+          },
+          "me": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AthleteRankingEntry"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "period",
+          "entries"
+        ],
+        "title": "AthleteRankingOut"
       },
       "AttendanceIn": {
         "properties": {
@@ -5296,6 +5801,157 @@
         ],
         "title": "GymCreate"
       },
+      "GymDirectoryItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "neighborhood": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Neighborhood"
+          },
+          "city": {
+            "type": "string",
+            "title": "City"
+          },
+          "location": {
+            "$ref": "#/components/schemas/LatLng"
+          },
+          "logo_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logo Url"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "instagram": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instagram"
+          },
+          "modalities": {
+            "items": {
+              "$ref": "#/components/schemas/ModalityBrief"
+            },
+            "type": "array",
+            "title": "Modalities"
+          },
+          "distance_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance M"
+          },
+          "open_mat_today": {
+            "type": "boolean",
+            "title": "Open Mat Today",
+            "default": false
+          },
+          "next_occurrence_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Occurrence At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "slug",
+          "neighborhood",
+          "city",
+          "location",
+          "state",
+          "instagram",
+          "modalities"
+        ],
+        "title": "GymDirectoryItem"
+      },
+      "GymLookupOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "neighborhood": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Neighborhood"
+          },
+          "city": {
+            "type": "string",
+            "title": "City"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "neighborhood",
+          "city",
+          "state"
+        ],
+        "title": "GymLookupOut",
+        "description": "Busca pública (cadastro do atleta): só o necessário para escolher a academia."
+      },
       "GymNearbyOut": {
         "properties": {
           "id": {
@@ -5574,6 +6230,108 @@
         ],
         "title": "GymOut"
       },
+      "GymRankingEntry": {
+        "properties": {
+          "position": {
+            "type": "integer",
+            "title": "Position"
+          },
+          "gym_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Gym Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "neighborhood": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Neighborhood"
+          },
+          "city": {
+            "type": "string",
+            "title": "City"
+          },
+          "logo_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logo Url"
+          },
+          "open_mats_held": {
+            "type": "integer",
+            "title": "Open Mats Held"
+          },
+          "checkins_received": {
+            "type": "integer",
+            "title": "Checkins Received"
+          },
+          "points": {
+            "type": "integer",
+            "title": "Points"
+          }
+        },
+        "type": "object",
+        "required": [
+          "position",
+          "gym_id",
+          "name",
+          "neighborhood",
+          "city",
+          "open_mats_held",
+          "checkins_received",
+          "points"
+        ],
+        "title": "GymRankingEntry"
+      },
+      "GymRankingOut": {
+        "properties": {
+          "period": {
+            "type": "string",
+            "enum": [
+              "month",
+              "all"
+            ],
+            "title": "Period"
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/GymRankingEntry"
+            },
+            "type": "array",
+            "title": "Entries"
+          },
+          "me": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GymRankingEntry"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "period",
+          "entries"
+        ],
+        "title": "GymRankingOut"
+      },
       "GymUpdate": {
         "properties": {
           "logo_id": {
@@ -5799,6 +6557,36 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "HomeGymIn": {
+        "properties": {
+          "home_gym_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Home Gym Id"
+          },
+          "home_gym_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Home Gym Name"
+          }
+        },
+        "type": "object",
+        "title": "HomeGymIn"
       },
       "LatLng": {
         "properties": {
@@ -7155,9 +7943,15 @@
       "RegisterIn": {
         "properties": {
           "full_name": {
-            "type": "string",
-            "maxLength": 120,
-            "minLength": 2,
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Full Name"
           },
           "email": {
@@ -7173,16 +7967,50 @@
           },
           "role": {
             "$ref": "#/components/schemas/UserRole"
+          },
+          "home_gym_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Home Gym Id"
+          },
+          "home_gym_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Home Gym Name"
+          },
+          "gym": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GymCreate"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
         "required": [
-          "full_name",
           "email",
           "password",
           "role"
         ],
-        "title": "RegisterIn"
+        "title": "RegisterIn",
+        "description": "Cadastro por perfil.\n\n- Atleta: `full_name` obrigatório; academia que frequenta opcional\n  (`home_gym_id` de uma academia cadastrada ou `home_gym_name` digitado).\n- Academia / Organizador: `gym` obrigatório (nome, endereço, ponto no mapa,\n  modalidades e Instagram); o nome da academia vira o nome da conta."
       },
       "ReportIn": {
         "properties": {
@@ -7459,6 +8287,29 @@
           "profile_completed": {
             "type": "boolean",
             "title": "Profile Completed"
+          },
+          "home_gym_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Home Gym Id"
+          },
+          "home_gym_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Home Gym Name"
           }
         },
         "type": "object",

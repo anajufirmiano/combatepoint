@@ -22,7 +22,7 @@ import { ModalityTag } from '@/components/tags';
 import { Badge, Button, Card, ErrorState, Loading, SectionTitle } from '@/components/ui';
 import { toIsoWithOffset } from '@/lib/dates';
 import { openDirections } from '@/lib/directions';
-import { formatAddress } from '@/lib/format';
+import { formatAddress, instagramUrl } from '@/lib/format';
 import { DEVICE_TZ } from '@/lib/map';
 import { colors, font, radius, spacing } from '@/lib/theme';
 import { useSession } from '@/stores/session';
@@ -45,7 +45,7 @@ function GymDetail({ gym }: { gym: Gym }) {
 
   const contacts = [
     gym.whatsapp && { label: 'WhatsApp', url: `https://wa.me/${gym.whatsapp.replace(/\D/g, '')}` },
-    gym.instagram && { label: 'Instagram', url: `https://instagram.com/${gym.instagram.replace(/^@/, '')}` },
+    gym.instagram && { label: 'Instagram', url: instagramUrl(gym.instagram) },
     gym.phone && { label: 'Ligar', url: `tel:${gym.phone.replace(/[^\d+]/g, '')}` },
     gym.website && { label: 'Site', url: gym.website.startsWith('http') ? gym.website : `https://${gym.website}` },
   ].filter(Boolean) as { label: string; url: string }[];

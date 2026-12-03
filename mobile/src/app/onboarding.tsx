@@ -11,7 +11,6 @@ import {
 } from 'react-native';
 
 import { Text } from '@/components/text';
-import MapView, { Marker } from 'react-native-maps';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { z } from 'zod';
 
@@ -23,11 +22,12 @@ import {
   AthleteModalityPicker,
   ModalityChips,
 } from '@/components/modality-picker';
+import { LocationPicker } from '@/components/location-picker';
 import { Button, ErrorState, Loading, SectionTitle, TextField } from '@/components/ui';
+import { instagramSchema, normalizeInstagram } from '@/lib/auth-forms';
 import { parseDecimal } from '@/lib/forms';
-import { DARK_MAP_STYLE } from '@/lib/map-style';
 import { colors, font, radius, spacing } from '@/lib/theme';
-import { FALLBACK_LOCATION, useCurrentLocation } from '@/hooks/use-location';
+import { useCurrentLocation } from '@/hooks/use-location';
 import { useSession } from '@/stores/session';
 
 const optional = z.string().trim().optional();
@@ -195,7 +195,7 @@ const gymSchema = z.object({
   state: z.string().trim().length(2, 'UF com 2 letras'),
   postal_code: optional,
   whatsapp: optional,
-  instagram: optional,
+  instagram: instagramSchema,
   house_rules: optional,
 });
 type GymValues = z.infer<typeof gymSchema>;
@@ -240,7 +240,7 @@ function GymForm({ modalities }: { modalities: ModalityList }) {
             state: v.state.trim().toUpperCase(),
             postal_code: blankToNull(v.postal_code),
             whatsapp: blankToNull(v.whatsapp),
-            instagram: blankToNull(v.instagram?.replace(/^@/, '')),
+            instagram: normalizeInstagram(v.instagram),
             house_rules: blankToNull(v.house_rules),
             location: position,
             modality_ids: modalityIds,
@@ -281,42 +281,14 @@ function GymForm({ modalities }: { modalities: ModalityList }) {
       {field('postal_code', 'CEP', { keyboardType: 'number-pad' })}
 
       <SectionTitle>Posição no mapa</SectionTitle>
-      <Text style={font.caption}>Arraste o pino até a porta da academia.</Text>
-      <View style={styles.map}>
-        {ready ? (
-          <MapView
-            style={StyleSheet.absoluteFill}
-            userInterfaceStyle="dark"
-            customMapStyle={DARK_MAP_STYLE}
-            initialRegion={{
-              latitude: (location ?? FALLBACK_LOCATION).lat,
-              longitude: (location ?? FALLBACK_LOCATION).lng,
-              latitudeDelta: 0.01,
-              longitudeDelta: 0.01,
-            }}
-            onPress={(e) =>
-              setPin({ lat: e.nativeEvent.coordinate.latitude, lng: e.nativeEvent.coordinate.longitude })
-            }>
-            <Marker
-              draggable
-              pinColor={colors.primary}
-              coordinate={{ latitude: position.lat, longitude: position.lng }}
-              onDragEnd={(e) =>
-                setPin({ lat: e.nativeEvent.coordinate.latitude, lng: e.nativeEvent.coordinate.longitude })
-              }
-            />
-          </MapView>
-        ) : (
-          <Loading />
-        )}
-      </View>
+      <LocationPicker value={pin} fallback={location} ready={ready} onChange={setPin} />
 
       <SectionTitle>Modalidades</SectionTitle>
       <ModalityChips modalities={modalities} selected={modalityIds} onChange={setModalityIds} />
 
       <SectionTitle>Contato e regras</SectionTitle>
       {field('whatsapp', 'WhatsApp', { keyboardType: 'phone-pad' })}
-      {field('instagram', 'Instagram', { autoCapitalize: 'none', placeholder: '@academia' })}
+      {field('instagram', 'Instagram', { autoCapitalize: 'none', placeholder: '@usuario' })}
       {field('house_rules', 'Regras da casa', {
         multiline: true,
         placeholder: 'Ex.: unhas cortadas, kimono limpo, chegar 10 min antes',
@@ -333,13 +305,6 @@ const styles = StyleSheet.create({
   container: { padding: spacing.xl, gap: spacing.lg },
   row: { flexDirection: 'row', gap: spacing.md },
   error: { color: colors.accent },
-  map: {
-    height: 220,
-    borderRadius: radius.md,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
   multiline: {
     minHeight: 96,
     textAlignVertical: 'top',

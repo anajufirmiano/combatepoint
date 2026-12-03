@@ -17,6 +17,11 @@ class Attendance(UUIDPkMixin, TimestampMixin, Base):
         UniqueConstraint("occurrence_id", "athlete_id"),
         Index("ix_attendances_occurrence_status", "occurrence_id", "status"),
         Index("ix_attendances_athlete_status", "athlete_id", "status"),
+        Index(
+            "ix_attendances_checked_in_at",
+            "checked_in_at",
+            postgresql_where=text("checked_in_at IS NOT NULL"),
+        ),
     )
 
     occurrence_id: Mapped[uuid.UUID] = mapped_column(

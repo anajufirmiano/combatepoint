@@ -507,3 +507,60 @@ export function useDeleteAccount() {
     mutationFn: (password: string) => unwrap(api.POST('/api/v1/me/delete', { body: { password } })),
   });
 }
+
+// ---------------------------------------------------------------- academias e ranking
+
+export type DirectoryQuery = {
+  q?: string;
+  lat?: number;
+  lng?: number;
+  sort?: 'distance' | 'name';
+  modality_id?: number;
+  favorites?: boolean;
+  tz?: string;
+  limit?: number;
+};
+
+export const directoryKeys = {
+  all: ['gyms', 'directory'] as const,
+  list: (q: DirectoryQuery) => ['gyms', 'directory', q] as const,
+  lookup: (q: string) => ['gyms', 'lookup', q] as const,
+  ranking: (kind: 'athletes' | 'gyms', period: 'month' | 'all') => ['ranking', kind, period] as const,
+};
+
+export function useGymDirectory(query: DirectoryQuery, enabled = true) {
+  return useQuery({
+    queryKey: directoryKeys.list(query),
+    queryFn: () => unwrap(api.GET('/api/v1/gyms/directory', { params: { query } })),
+    enabled,
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Autocomplete público do cadastro ("Academia que frequenta"). */
+export function useGymLookup(q: string) {
+  const term = q.trim();
+  return useQuery({
+    queryKey: directoryKeys.lookup(term),
+    queryFn: () => unwrap(api.GET('/api/v1/gyms/lookup', { params: { query: { q: term } } })),
+    enabled: term.length >= 2,
+    placeholderData: keepPreviousData,
+    staleTime: 60_000,
+  });
+}
+
+export function useAthleteRanking(period: 'month' | 'all', enabled = true) {
+  return useQuery({
+    queryKey: directoryKeys.ranking('athletes', period),
+    queryFn: () => unwrap(api.GET('/api/v1/ranking/athletes', { params: { query: { period } } })),
+    enabled,
+  });
+}
+
+export function useGymRanking(period: 'month' | 'all', enabled = true) {
+  return useQuery({
+    queryKey: directoryKeys.ranking('gyms', period),
+    queryFn: () => unwrap(api.GET('/api/v1/ranking/gyms', { params: { query: { period } } })),
+    enabled,
+  });
+}
