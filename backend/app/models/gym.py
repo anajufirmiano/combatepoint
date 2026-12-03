@@ -36,6 +36,10 @@ class Gym(UUIDPkMixin, TimestampMixin, Base):
     logo_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("media_assets.id", ondelete="SET NULL")
     )
+    # Foto de capa (tatame/fachada) mostrada nos cards e no topo da academia
+    cover_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("media_assets.id", ondelete="SET NULL")
+    )
 
     street: Mapped[str | None] = mapped_column(Text)
     number: Mapped[str | None] = mapped_column(Text)
@@ -58,7 +62,12 @@ class Gym(UUIDPkMixin, TimestampMixin, Base):
     owner: Mapped["User"] = relationship(  # noqa: F821
         back_populates="gyms", foreign_keys=[owner_user_id]
     )
-    logo: Mapped["MediaAsset | None"] = relationship(lazy="joined")  # noqa: F821
+    logo: Mapped["MediaAsset | None"] = relationship(  # noqa: F821
+        lazy="joined", foreign_keys=[logo_id]
+    )
+    cover: Mapped["MediaAsset | None"] = relationship(  # noqa: F821
+        lazy="joined", foreign_keys=[cover_id]
+    )
     modalities: Mapped[list["Modality"]] = relationship(  # noqa: F821
         secondary=gym_modalities, lazy="selectin", order_by="Modality.id"
     )

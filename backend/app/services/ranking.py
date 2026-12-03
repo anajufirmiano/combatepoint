@@ -6,8 +6,9 @@ e mais 5 pontos por academia diferente visitada além da primeira.
 Academias: 20 pontos por treino livre realizado (já terminou, não foi cancelado
 e teve pelo menos um check-in) e mais 5 pontos por check-in recebido.
 
-Empates dividem a posição (1, 2, 2, 4). "Mês atual" começa no dia 1 às 00:00
-no fuso do app.
+Empates dividem a posição (1, 2, 2, 4). O modo mensal vale para o mês atual
+ou para um mês anterior (`month=AAAA-MM`), do dia 1 às 00:00 até o dia 1 do
+mês seguinte, no fuso do app.
 """
 
 from datetime import UTC, datetime
@@ -40,17 +41,52 @@ def month_start(now: datetime | None = None, tz: str | None = None) -> datetime:
     return local.replace(day=1, hour=0, minute=0, second=0, microsecond=0).astimezone(UTC)
 
 
-def _validated_checkins(period: RankingPeriod):
+Window = tuple[datetime | None, datetime | None]
+
+
+def parse_month(value: str) -> tuple[int, int]:
+    """ "2026-11" -> (2026, 11). Levanta ValueError se o formato for outro."""
+    year, month = value.split("-")
+    y, m = int(year), int(month)
+    if len(year) != 4 or not 1 <= m <= 12:
+        raise ValueError(value)
+    return y, m
+
+
+def month_window(year: int, month: int, tz: str | None = None) -> Window:
+    """Do dia 1 às 00:00 até o dia 1 do mês seguinte, no fuso do app."""
+    zone = ZoneInfo(tz or settings.default_timezone)
+    start = datetime(year, month, 1, tzinfo=zone)
+    end = datetime(year + (month == 12), month % 12 + 1, 1, tzinfo=zone)
+    return start.astimezone(UTC), end.astimezone(UTC)
+
+
+def current_month(now: datetime | None = None, tz: str | None = None) -> str:
+    zone = ZoneInfo(tz or settings.default_timezone)
+    return (now or datetime.now(UTC)).astimezone(zone).strftime("%Y-%m")
+
+
+def window_for(period: RankingPeriod, month: str | None) -> tuple[Window, str | None]:
+    if period == "all":
+        return (None, None), None
+    label = month or current_month()
+    return month_window(*parse_month(label)), label
+
+
+def _validated_checkins(window: Window):
+    start, end = window
     cond = [
         Attendance.checked_in_at.is_not(None),
         Attendance.status == AttendanceStatus.CONFIRMED,
     ]
-    if period == "month":
-        cond.append(Attendance.checked_in_at >= month_start())
+    if start is not None:
+        cond.append(Attendance.checked_in_at >= start)
+    if end is not None:
+        cond.append(Attendance.checked_in_at < end)
     return cond
 
 
-def _ranked_athletes(period: RankingPeriod):
+def _ranked_athletes(window: Window):
     trainings = func.count(Attendance.id)
     gyms = func.count(distinct(EventOccurrence.gym_id))
     points = trainings * POINTS_PER_CHECKIN + (gyms - 1) * POINTS_PER_EXTRA_GYM
@@ -62,7 +98,7 @@ def _ranked_athletes(period: RankingPeriod):
             points.label("points"),
         )
         .join(EventOccurrence, EventOccurrence.id == Attendance.occurrence_id)
-        .where(*_validated_checkins(period))
+        .where(*_validated_checkins(window))
         .group_by(Attendance.athlete_id)
         .subquery()
     )
@@ -98,19 +134,22 @@ def _athlete_entry(row) -> AthleteRankingEntry:
 
 
 async def athletes(
-    db: AsyncSession, viewer: User, period: RankingPeriod, limit: int
+    db: AsyncSession, viewer: User, period: RankingPeriod, limit: int, month: str | None = None
 ) -> AthleteRankingOut:
-    r = _ranked_athletes(period)
+    window, label = window_for(period, month)
+    r = _ranked_athletes(window)
     base = select(r, MediaAsset).outerjoin(MediaAsset, MediaAsset.id == r.c.avatar_id)
     rows = (await db.execute(base.order_by(r.c.position, r.c.full_name).limit(limit))).all()
     me = None
     if viewer.role == UserRole.ATHLETE:
         row = (await db.execute(base.where(r.c.athlete_id == viewer.id))).first()
         me = _athlete_entry(row) if row else None
-    return AthleteRankingOut(period=period, entries=[_athlete_entry(x) for x in rows], me=me)
+    return AthleteRankingOut(
+        period=period, month=label, entries=[_athlete_entry(x) for x in rows], me=me
+    )
 
 
-def _ranked_gyms(period: RankingPeriod):
+def _ranked_gyms(window: Window):
     now = datetime.now(UTC)
     checkins_q = (
         select(
@@ -118,7 +157,7 @@ def _ranked_gyms(period: RankingPeriod):
             func.count(Attendance.id).label("checkins"),
         )
         .join(EventOccurrence, EventOccurrence.id == Attendance.occurrence_id)
-        .where(*_validated_checkins(period))
+        .where(*_validated_checkins(window))
         .group_by(EventOccurrence.gym_id)
         .subquery()
     )
@@ -136,8 +175,11 @@ def _ranked_gyms(period: RankingPeriod):
         EventOccurrence.ends_at <= now,
         had_checkin,
     ]
-    if period == "month":
-        held_cond.append(EventOccurrence.starts_at >= month_start(now))
+    start, end = window
+    if start is not None:
+        held_cond.append(EventOccurrence.starts_at >= start)
+    if end is not None:
+        held_cond.append(EventOccurrence.starts_at < end)
     held_q = (
         select(EventOccurrence.gym_id.label("gym_id"), func.count().label("held"))
         .where(*held_cond)
@@ -180,8 +222,11 @@ def _gym_entry(row) -> GymRankingEntry:
     )
 
 
-async def gyms(db: AsyncSession, viewer: User, period: RankingPeriod, limit: int) -> GymRankingOut:
-    r = _ranked_gyms(period)
+async def gyms(
+    db: AsyncSession, viewer: User, period: RankingPeriod, limit: int, month: str | None = None
+) -> GymRankingOut:
+    window, label = window_for(period, month)
+    r = _ranked_gyms(window)
     base = select(r, MediaAsset).outerjoin(MediaAsset, MediaAsset.id == r.c.logo_id)
     rows = (await db.execute(base.order_by(r.c.position, r.c.name).limit(limit))).all()
     me = None
@@ -191,4 +236,4 @@ async def gyms(db: AsyncSession, viewer: User, period: RankingPeriod, limit: int
             await db.execute(base.where(r.c.gym_id.in_(owned)).order_by(r.c.position).limit(1))
         ).first()
         me = _gym_entry(row) if row else None
-    return GymRankingOut(period=period, entries=[_gym_entry(x) for x in rows], me=me)
+    return GymRankingOut(period=period, month=label, entries=[_gym_entry(x) for x in rows], me=me)

@@ -911,6 +911,18 @@
             }
           },
           {
+            "name": "open_today",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Só academias com treino livre hoje",
+              "default": false,
+              "title": "Open Today"
+            },
+            "description": "Só academias com treino livre hoje"
+          },
+          {
             "name": "tz",
             "in": "query",
             "required": false,
@@ -3831,6 +3843,25 @@
               "default": 50,
               "title": "Limit"
             }
+          },
+          {
+            "name": "month",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Mês do ranking mensal (AAAA-MM). Vazio = mês atual.",
+              "title": "Month"
+            },
+            "description": "Mês do ranking mensal (AAAA-MM). Vazio = mês atual."
           }
         ],
         "responses": {
@@ -3896,6 +3927,25 @@
               "default": 50,
               "title": "Limit"
             }
+          },
+          {
+            "name": "month",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Mês do ranking mensal (AAAA-MM). Vazio = mês atual.",
+              "title": "Month"
+            },
+            "description": "Mês do ranking mensal (AAAA-MM). Vazio = mês atual."
           }
         ],
         "responses": {
@@ -4307,6 +4357,17 @@
               "all"
             ],
             "title": "Period"
+          },
+          "month": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Month"
           },
           "entries": {
             "items": {
@@ -5611,6 +5672,17 @@
               }
             ],
             "title": "Logo Url"
+          },
+          "cover_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Url"
           }
         },
         "type": "object",
@@ -5845,6 +5917,17 @@
             ],
             "title": "Logo Url"
           },
+          "cover_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Url"
+          },
           "state": {
             "type": "string",
             "title": "State"
@@ -5995,6 +6078,17 @@
               }
             ],
             "title": "Logo Url"
+          },
+          "cover_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Url"
           },
           "distance_m": {
             "type": "number",
@@ -6208,6 +6302,17 @@
             ],
             "title": "Logo Url"
           },
+          "cover_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Url"
+          },
           "modalities": {
             "items": {
               "$ref": "#/components/schemas/ModalityBrief"
@@ -6307,6 +6412,17 @@
             ],
             "title": "Period"
           },
+          "month": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Month"
+          },
           "entries": {
             "items": {
               "$ref": "#/components/schemas/GymRankingEntry"
@@ -6345,6 +6461,18 @@
               }
             ],
             "title": "Logo Id"
+          },
+          "cover_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Id"
           },
           "name": {
             "anyOf": [
@@ -6742,6 +6870,7 @@
         "enum": [
           "avatar",
           "gym_logo",
+          "gym_cover",
           "gallery"
         ],
         "title": "MediaPurpose"

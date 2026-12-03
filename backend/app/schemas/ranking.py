@@ -31,6 +31,8 @@ class GymRankingEntry(BaseModel):
 
 class AthleteRankingOut(BaseModel):
     period: RankingPeriod
+    # Mês do ranking mensal ("2026-11"); vazio no geral
+    month: str | None = None
     entries: list[AthleteRankingEntry]
     # Posição de quem está vendo (mesmo fora do top), quando for atleta pontuado
     me: AthleteRankingEntry | None = None
@@ -38,5 +40,6 @@ class AthleteRankingOut(BaseModel):
 
 class GymRankingOut(BaseModel):
     period: RankingPeriod
+    month: str | None = None
     entries: list[GymRankingEntry]
     me: GymRankingEntry | None = None

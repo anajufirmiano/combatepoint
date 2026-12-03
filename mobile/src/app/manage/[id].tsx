@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
@@ -215,7 +216,11 @@ function AttendeeCard({ a, children }: { a: Attendee; children?: React.ReactNode
     <Card>
       <View style={styles.attendeeHead}>
         <View style={styles.avatar}>
-          <Text style={styles.avatarText}>{a.full_name.slice(0, 1).toUpperCase()}</Text>
+          {a.avatar_url ? (
+            <Image source={{ uri: a.avatar_url }} style={StyleSheet.absoluteFill} contentFit="cover" />
+          ) : (
+            <Text style={styles.avatarText}>{a.full_name.slice(0, 1).toUpperCase()}</Text>
+          )}
         </View>
         <View style={{ flex: 1, gap: 2 }}>
           <Text style={styles.name}>{a.full_name}</Text>
@@ -250,6 +255,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: radius.md,
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.surfaceElevated,

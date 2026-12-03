@@ -46,8 +46,11 @@ EXTENSIONS = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "im
 async def request_upload(db: AsyncSession, user: User, data: UploadRequest) -> UploadTicket:
     if data.size_bytes > settings.max_upload_bytes:
         raise HTTPException(422, f"Arquivo maior que {settings.max_upload_bytes // 2**20} MB")
-    if data.purpose == MediaPurpose.GYM_LOGO and user.role != UserRole.GYM:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Logo é só para academias")
+    if (
+        data.purpose in (MediaPurpose.GYM_LOGO, MediaPurpose.GYM_COVER)
+        and user.role != UserRole.GYM
+    ):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Logo e capa são só para academias")
     if data.purpose == MediaPurpose.AVATAR and user.role != UserRole.ATHLETE:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Avatar é só para atletas")
     media_id = uuid.uuid4()

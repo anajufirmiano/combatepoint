@@ -76,14 +76,19 @@ async def create_gym(db: AsyncSession, owner: User, data: GymCreate, *, commit: 
 
 async def update_gym(db: AsyncSession, gym: Gym, data: GymUpdate) -> Gym:
     changes = data.model_dump(exclude_unset=True)
-    if "logo_id" in changes:
+    for field, purpose in (
+        ("logo_id", MediaPurpose.GYM_LOGO),
+        ("cover_id", MediaPurpose.GYM_COVER),
+    ):
+        if field not in changes:
+            continue
         from app.services.media import require_active_asset
 
-        logo_id = changes.pop("logo_id")
-        if logo_id is not None:
+        media_id = changes.pop(field)
+        if media_id is not None:
             owner = await db.get(User, gym.owner_user_id)
-            await require_active_asset(db, logo_id, owner, MediaPurpose.GYM_LOGO)
-        gym.logo_id = logo_id
+            await require_active_asset(db, media_id, owner, purpose)
+        setattr(gym, field, media_id)
     if "modality_ids" in changes:
         gym.modalities = await catalog.load_modalities(db, changes.pop("modality_ids"))
     if "location" in changes:
@@ -176,6 +181,7 @@ async def directory(
     sort: Literal["distance", "name"],
     modality_id: int | None,
     favorites: bool,
+    open_today_only: bool = False,
     tz: str,
     limit: int,
     offset: int,
@@ -193,13 +199,14 @@ async def directory(
         )
     )
     # Treino livre hoje que ainda não terminou
-    open_today = exists(
+    open_today_cond = exists(
         upcoming.where(
             EventOccurrence.starts_at >= day_start,
             EventOccurrence.starts_at < day_end,
             EventOccurrence.ends_at > now,
         )
-    ).label("open_mat_today")
+    )
+    open_today = open_today_cond.label("open_mat_today")
     next_at = (
         upcoming.where(EventOccurrence.ends_at > now)
         .order_by(EventOccurrence.starts_at)
@@ -221,6 +228,8 @@ async def directory(
                 gym_modalities.c.gym_id == Gym.id, gym_modalities.c.modality_id == modality_id
             )
         )
+    if open_today_only:
+        stmt = stmt.where(open_today_cond)
     if favorites:
         stmt = stmt.where(
             exists().where(FavoriteGym.gym_id == Gym.id, FavoriteGym.athlete_id == viewer.id)
@@ -257,6 +266,7 @@ def gym_brief(gym: Gym) -> GymBrief:
         city=gym.city,
         location=to_latlng(gym.location),
         logo_url=media_url(gym.logo),
+        cover_url=media_url(gym.cover),
     )
 
 
@@ -283,6 +293,7 @@ def gym_out(gym: Gym) -> GymOut:
         website=gym.website,
         house_rules=gym.house_rules,
         logo_url=media_url(gym.logo),
+        cover_url=media_url(gym.cover),
         modalities=[ModalityBrief.model_validate(m) for m in gym.modalities],
     )
 

@@ -5,10 +5,13 @@ import { Alert } from 'react-native';
 
 import { api, unwrap } from '@/api/client';
 
-export type MediaPurpose = 'avatar' | 'gym_logo' | 'gallery';
+export type MediaPurpose = 'avatar' | 'gym_logo' | 'gym_cover' | 'gallery';
 export type PickedImage = { uri: string; width: number; height: number };
 
-const MAX_SIDE: Record<MediaPurpose, number> = { avatar: 800, gym_logo: 800, gallery: 1920 };
+const MAX_SIDE: Record<MediaPurpose, number> = { avatar: 800, gym_logo: 800, gym_cover: 1600, gallery: 1920 };
+
+/** Recorte fixo no editor: quadrado para foto/logo, 16:9 para a capa. */
+const ASPECT: Partial<Record<MediaPurpose, [number, number]>> = { avatar: [1, 1], gym_logo: [1, 1], gym_cover: [16, 9] };
 
 /** Maior lado limitado mantendo a proporção. */
 export function fitWithin(width: number, height: number, max: number): { width: number; height: number } {
@@ -37,7 +40,7 @@ export async function pickImages(
   source: 'camera' | 'library',
   multiple = false,
 ): Promise<PickedImage[]> {
-  const square = purpose !== 'gallery';
+  const aspect = ASPECT[purpose];
   const perm =
     source === 'camera'
       ? await ImagePicker.requestCameraPermissionsAsync()
@@ -49,9 +52,9 @@ export async function pickImages(
   const options: ImagePicker.ImagePickerOptions = {
     mediaTypes: ['images'],
     quality: 1,
-    allowsEditing: square,
-    aspect: square ? [1, 1] : undefined,
-    allowsMultipleSelection: multiple && !square,
+    allowsEditing: !!aspect,
+    aspect,
+    allowsMultipleSelection: multiple && !aspect,
     selectionLimit: multiple ? 10 : 1,
   };
   const result =

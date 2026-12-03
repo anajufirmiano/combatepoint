@@ -66,6 +66,7 @@ class CheckinMethod(StrEnum):
 class MediaPurpose(StrEnum):
     AVATAR = "avatar"
     GYM_LOGO = "gym_logo"
+    GYM_COVER = "gym_cover"
     GALLERY = "gallery"
 
 

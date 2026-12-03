@@ -51,6 +51,7 @@ class GymCreate(GymBase):
 
 class GymUpdate(BaseModel):
     logo_id: uuid.UUID | None = None
+    cover_id: uuid.UUID | None = None
     name: str | None = Field(default=None, min_length=2, max_length=120)
     description: str | None = None
     street: str | None = None
@@ -78,6 +79,7 @@ class GymOut(GymBase):
     owner_user_id: uuid.UUID
     is_verified: bool
     logo_url: str | None = None
+    cover_url: str | None = None
     modalities: list[ModalityBrief]
 
 
@@ -89,6 +91,7 @@ class GymBrief(BaseModel):
     city: str
     location: LatLng
     logo_url: str | None = None
+    cover_url: str | None = None
 
 
 class GymNearbyOut(GymBrief):

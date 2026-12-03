@@ -1096,6 +1096,8 @@ export interface components {
              * @enum {string}
              */
             period: "month" | "all";
+            /** Month */
+            month?: string | null;
             /** Entries */
             entries: components["schemas"]["AthleteRankingEntry"][];
             me?: components["schemas"]["AthleteRankingEntry"] | null;
@@ -1529,6 +1531,8 @@ export interface components {
             location: components["schemas"]["LatLng"];
             /** Logo Url */
             logo_url?: string | null;
+            /** Cover Url */
+            cover_url?: string | null;
         };
         /** GymCreate */
         GymCreate: {
@@ -1587,6 +1591,8 @@ export interface components {
             location: components["schemas"]["LatLng"];
             /** Logo Url */
             logo_url?: string | null;
+            /** Cover Url */
+            cover_url?: string | null;
             /** State */
             state: string;
             /** Instagram */
@@ -1640,6 +1646,8 @@ export interface components {
             location: components["schemas"]["LatLng"];
             /** Logo Url */
             logo_url?: string | null;
+            /** Cover Url */
+            cover_url?: string | null;
             /** Distance M */
             distance_m: number;
             /** Modalities */
@@ -1697,6 +1705,8 @@ export interface components {
             is_verified: boolean;
             /** Logo Url */
             logo_url?: string | null;
+            /** Cover Url */
+            cover_url?: string | null;
             /** Modalities */
             modalities: components["schemas"]["ModalityBrief"][];
         };
@@ -1731,6 +1741,8 @@ export interface components {
              * @enum {string}
              */
             period: "month" | "all";
+            /** Month */
+            month?: string | null;
             /** Entries */
             entries: components["schemas"]["GymRankingEntry"][];
             me?: components["schemas"]["GymRankingEntry"] | null;
@@ -1739,6 +1751,8 @@ export interface components {
         GymUpdate: {
             /** Logo Id */
             logo_id?: string | null;
+            /** Cover Id */
+            cover_id?: string | null;
             /** Name */
             name?: string | null;
             /** Description */
@@ -1846,7 +1860,7 @@ export interface components {
          * MediaPurpose
          * @enum {string}
          */
-        MediaPurpose: "avatar" | "gym_logo" | "gallery";
+        MediaPurpose: "avatar" | "gym_logo" | "gym_cover" | "gallery";
         /** ModalityBrief */
         ModalityBrief: {
             /** Id */
@@ -2985,6 +2999,8 @@ export interface operations {
                 sort?: "distance" | "name";
                 modality_id?: number | null;
                 favorites?: boolean;
+                /** @description Só academias com treino livre hoje */
+                open_today?: boolean;
                 tz?: string;
                 limit?: number;
                 offset?: number;
@@ -4530,6 +4546,8 @@ export interface operations {
             query?: {
                 period?: "month" | "all";
                 limit?: number;
+                /** @description Mês do ranking mensal (AAAA-MM). Vazio = mês atual. */
+                month?: string | null;
             };
             header?: never;
             path?: never;
@@ -4562,6 +4580,8 @@ export interface operations {
             query?: {
                 period?: "month" | "all";
                 limit?: number;
+                /** @description Mês do ranking mensal (AAAA-MM). Vazio = mês atual. */
+                month?: string | null;
             };
             header?: never;
             path?: never;

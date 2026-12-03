@@ -517,6 +517,7 @@ export type DirectoryQuery = {
   sort?: 'distance' | 'name';
   modality_id?: number;
   favorites?: boolean;
+  open_today?: boolean;
   tz?: string;
   limit?: number;
 };
@@ -525,7 +526,8 @@ export const directoryKeys = {
   all: ['gyms', 'directory'] as const,
   list: (q: DirectoryQuery) => ['gyms', 'directory', q] as const,
   lookup: (q: string) => ['gyms', 'lookup', q] as const,
-  ranking: (kind: 'athletes' | 'gyms', period: 'month' | 'all') => ['ranking', kind, period] as const,
+  ranking: (kind: 'athletes' | 'gyms', period: 'month' | 'all', month?: string) =>
+    ['ranking', kind, period, month ?? 'atual'] as const,
 };
 
 export function useGymDirectory(query: DirectoryQuery, enabled = true) {
@@ -549,18 +551,23 @@ export function useGymLookup(q: string) {
   });
 }
 
-export function useAthleteRanking(period: 'month' | 'all', enabled = true) {
+/** `month` = "AAAA-MM" para meses anteriores; sem ele, o mês atual. */
+export function useAthleteRanking(period: 'month' | 'all', enabled = true, month?: string) {
+  const query = period === 'month' && month ? { period, month } : { period };
   return useQuery({
-    queryKey: directoryKeys.ranking('athletes', period),
-    queryFn: () => unwrap(api.GET('/api/v1/ranking/athletes', { params: { query: { period } } })),
+    queryKey: directoryKeys.ranking('athletes', period, period === 'month' ? month : undefined),
+    queryFn: () => unwrap(api.GET('/api/v1/ranking/athletes', { params: { query } })),
     enabled,
+    placeholderData: keepPreviousData,
   });
 }
 
-export function useGymRanking(period: 'month' | 'all', enabled = true) {
+export function useGymRanking(period: 'month' | 'all', enabled = true, month?: string) {
+  const query = period === 'month' && month ? { period, month } : { period };
   return useQuery({
-    queryKey: directoryKeys.ranking('gyms', period),
-    queryFn: () => unwrap(api.GET('/api/v1/ranking/gyms', { params: { query: { period } } })),
+    queryKey: directoryKeys.ranking('gyms', period, period === 'month' ? month : undefined),
+    queryFn: () => unwrap(api.GET('/api/v1/ranking/gyms', { params: { query } })),
     enabled,
+    placeholderData: keepPreviousData,
   });
 }

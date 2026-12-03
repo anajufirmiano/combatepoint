@@ -10,6 +10,7 @@ import { errorMessage } from '@/api/client';
 import { useModalities, useMyGyms, useUpdateGym } from '@/api/queries';
 import type { Gym, LatLng, Modality } from '@/api/types';
 import { AvatarPicker } from '@/components/avatar-picker';
+import { CoverPicker } from '@/components/cover-picker';
 import { ModalityChips } from '@/components/modality-picker';
 import { Text } from '@/components/text';
 import { Button, ErrorState, Loading, SectionTitle, TextField } from '@/components/ui';
@@ -53,6 +54,7 @@ function Form({ gym, modalities }: { gym: Gym; modalities: Modality[] }) {
   const save = useUpdateGym(gym.id);
   // undefined = logo não mudou (o PATCH não mexe nele)
   const [logo, setLogo] = useState<{ id: string | null | undefined; uri: string | null }>({ id: undefined, uri: gym.logo_url ?? null });
+  const [cover, setCover] = useState<{ id: string | null | undefined; uri: string | null }>({ id: undefined, uri: gym.cover_url ?? null });
   const [pin, setPin] = useState<LatLng>(gym.location);
   const [modalityIds, setModalityIds] = useState<number[]>(gym.modalities.map((m) => m.id));
   const [error, setError] = useState<string | null>(null);
@@ -104,6 +106,7 @@ function Form({ gym, modalities }: { gym: Gym; modalities: Modality[] }) {
         location: pin,
         modality_ids: modalityIds,
         ...(logo.id !== undefined ? { logo_id: logo.id } : {}),
+        ...(cover.id !== undefined ? { cover_id: cover.id } : {}),
       });
       router.back();
     } catch (e) {
@@ -124,6 +127,7 @@ function Form({ gym, modalities }: { gym: Gym; modalities: Modality[] }) {
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+        <CoverPicker uri={cover.uri} onChange={(id, uri) => setCover({ id, uri })} />
         <AvatarPicker purpose="gym_logo" uri={logo.uri} fallback={gym.name} onChange={(id, uri) => setLogo({ id, uri })} />
         {field('name', 'Nome da academia')}
         {field('description', 'Sobre a academia', {
