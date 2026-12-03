@@ -12,7 +12,7 @@ from sqlalchemy import select
 from app.core.security import hash_password
 from app.db.session import SessionLocal
 from app.models import User
-from app.models.enums import UserRole
+from app.models.enums import Sex, UserRole
 from app.schemas.athlete import AthleteModalityIn, AthleteProfileIn
 from app.schemas.common import LatLng
 from app.schemas.event import EquipmentIn, EventCreate, Recurrence
@@ -159,13 +159,15 @@ async def main() -> None:
             athlete,
             AthleteProfileIn(
                 full_name="Atleta Demo",
+                birth_date=date(1995, 5, 20),
+                sex=Sex.MALE,
                 city="Rio de Janeiro",
                 neighborhood="Botafogo",
                 home_location=LatLng(lat=-22.9519, lng=-43.1840),
                 approx_weight_kg=77,
                 modalities=[
                     AthleteModalityIn(modality_id=1, rank_id=3),
-                    AthleteModalityIn(modality_id=5, experience_months=24),
+                    AthleteModalityIn(modality_id=5, rank_id=35),  # Muay Thai: prajied Vermelha
                 ],
             ),
         )
