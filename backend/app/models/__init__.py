@@ -8,7 +8,7 @@ from app.models.gym import FavoriteGym, Gym, gym_modalities
 from app.models.media import GalleryPhoto, MediaAsset
 from app.models.moderation import ContentReport, UserBlock
 from app.models.notification import Notification, NotificationArea
-from app.models.user import PushDevice, RefreshToken, User
+from app.models.user import PasswordResetCode, PushDevice, RefreshToken, User
 
 __all__ = [
     "AthleteModality",
@@ -27,6 +27,7 @@ __all__ = [
     "ModalityRank",
     "Notification",
     "NotificationArea",
+    "PasswordResetCode",
     "PushDevice",
     "RefreshToken",
     "User",

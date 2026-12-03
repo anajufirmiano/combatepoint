@@ -62,7 +62,7 @@ e abra com o Expo Go no celular.
 
 | Área | Endpoints (`/api/v1`) |
 |---|---|
-| Autenticação | `POST /auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout` |
+| Autenticação | `POST /auth/register` (nome, e-mail, senha, perfil), `/auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/password/forgot` e `/auth/password/reset` (código de 6 números por e-mail; sem SMTP vai para o log, e com `PASSWORD_RESET_DEBUG=true` volta na resposta) |
 | Conta | `GET /me`, `GET/PUT /me/athlete-profile`, `GET /me/gyms` |
 | Catálogos | `GET /catalog/modalities` (com graduações), `GET /catalog/equipment` |
 | Atletas | `GET /athletes/{id}` |

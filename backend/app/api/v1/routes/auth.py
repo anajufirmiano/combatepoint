@@ -1,7 +1,16 @@
 from fastapi import APIRouter, status
 
 from app.core.deps import DB
-from app.schemas.auth import AuthOut, LoginIn, RefreshIn, RegisterIn, TokenPair
+from app.schemas.auth import (
+    AuthOut,
+    ForgotPasswordIn,
+    ForgotPasswordOut,
+    LoginIn,
+    RefreshIn,
+    RegisterIn,
+    ResetPasswordIn,
+    TokenPair,
+)
 from app.services import auth
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -25,3 +34,17 @@ async def refresh(data: RefreshIn, db: DB):
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
 async def logout(data: RefreshIn, db: DB):
     await auth.logout(db, data.refresh_token)
+
+
+@router.post(
+    "/password/forgot", response_model=ForgotPasswordOut, status_code=status.HTTP_202_ACCEPTED
+)
+async def forgot_password(data: ForgotPasswordIn, db: DB):
+    """Envia um código de 6 dígitos por e-mail. Responde igual exista ou não a conta."""
+    return await auth.forgot_password(db, data)
+
+
+@router.post("/password/reset", response_model=AuthOut)
+async def reset_password(data: ResetPasswordIn, db: DB):
+    """Define a nova senha com o código recebido e devolve uma sessão nova."""
+    return await auth.reset_password(db, data)

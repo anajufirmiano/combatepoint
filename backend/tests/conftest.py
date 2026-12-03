@@ -98,7 +98,13 @@ def next_weekday(weekday: int, weeks_ahead: int = 1) -> date:
 
 async def register(client: AsyncClient, email: str, role: str) -> dict:
     r = await client.post(
-        "/api/v1/auth/register", json={"email": email, "password": "senha-forte-123", "role": role}
+        "/api/v1/auth/register",
+        json={
+            "full_name": "Pessoa Teste",
+            "email": email,
+            "password": "senha-forte-123",
+            "role": role,
+        },
     )
     assert r.status_code == 201, r.text
     return r.json()

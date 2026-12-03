@@ -1,4 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import {
@@ -6,13 +7,14 @@ import {
   Platform,
   ScrollView,
   StyleSheet,
+  View,
 } from 'react-native';
 
 import { Text } from '@/components/text';
 import { z } from 'zod';
 
 import { api, errorMessage } from '@/api/client';
-import { Button, TextField } from '@/components/ui';
+import { Button, TextField, TextLink } from '@/components/ui';
 import { emailSchema } from '@/lib/forms';
 import { colors, font, spacing } from '@/lib/theme';
 import { useSession } from '@/stores/session';
@@ -75,8 +77,13 @@ export default function Login() {
             />
           )}
         />
+        <TextLink title="Esqueci minha senha" align="flex-end" onPress={() => router.push('/forgot-password')} />
         {error ? <Text style={styles.error}>{error}</Text> : null}
         <Button title="Entrar" onPress={() => onSubmit()} loading={formState.isSubmitting} />
+        <View style={styles.footer}>
+          <Text style={font.caption}>Ainda não tem conta?</Text>
+          <TextLink title="Criar conta" onPress={() => router.replace('/register')} />
+        </View>
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -85,4 +92,5 @@ export default function Login() {
 const styles = StyleSheet.create({
   container: { padding: spacing.xl, gap: spacing.lg },
   error: { color: colors.accent },
+  footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs },
 });

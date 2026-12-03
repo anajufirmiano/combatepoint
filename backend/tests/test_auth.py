@@ -19,7 +19,12 @@ async def test_duplicate_email_and_wrong_password(client):
     await register(client, "x@example.com", "gym")
     r = await client.post(
         "/api/v1/auth/register",
-        json={"email": "X@example.com", "password": "outra-senha-1", "role": "athlete"},
+        json={
+            "full_name": "Outra Pessoa",
+            "email": "X@example.com",
+            "password": "outra-senha-1",
+            "role": "athlete",
+        },
     )
     assert r.status_code == 409
     r = await client.post(
