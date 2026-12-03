@@ -93,7 +93,18 @@ CREATE SCHEMA IF NOT EXISTS workspace.combatepoint;
 CREATE VOLUME IF NOT EXISTS workspace.combatepoint.landing;
 ```
 
-No computador (usa a `DATABASE_URL` e as variáveis `DATABRICKS_*` do `backend/.env`):
+No Docker (a imagem da API já traz `pandas`, `pyarrow` e `databricks-sdk`, e o compose
+repassa as variáveis `DATABRICKS_*` do `backend/.env` para o container `api`):
+
+```bash
+docker compose up -d --build api
+docker compose exec api uv run python scripts/sync_databricks.py
+```
+
+`DATABRICKS_HOST` é só o endereço do workspace (`https://dbc-....cloud.databricks.com`); se vier
+a URL copiada do navegador (`/settings/...?o=...`), o script usa só o domínio.
+
+Fora do Docker (usa a `DATABASE_URL` e as variáveis `DATABRICKS_*` do `backend/.env`):
 
 ```bash
 cd backend

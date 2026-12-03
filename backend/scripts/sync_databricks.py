@@ -10,7 +10,10 @@ Variáveis de ambiente:
     DATABRICKS_TOKEN        token pessoal (PAT) ou de service principal
     DATABRICKS_VOLUME_PATH  padrão /Volumes/workspace/combatepoint/landing
 
-Uso (dentro de backend/):
+Uso no Docker (a imagem da API já traz as dependências):
+    docker compose exec api uv run python scripts/sync_databricks.py
+
+Uso fora do Docker (dentro de backend/):
     uv run --group databricks python -m scripts.sync_databricks
     uv run --group databricks python -m scripts.sync_databricks --dry-run var/export
     uv run --group databricks python -m scripts.sync_databricks --tables gyms checkins
@@ -25,12 +28,19 @@ check-in), gyms.pix_key e users.email (dado pessoal sem uso analítico).
 
 from __future__ import annotations
 
+import sys
+from pathlib import Path
+
+# Permite rodar como arquivo (python scripts/x.py) além de módulo (python -m scripts.x).
+_BACKEND_ROOT = str(Path(__file__).resolve().parent.parent)
+if _BACKEND_ROOT not in sys.path:
+    sys.path.insert(0, _BACKEND_ROOT)
+
 import argparse
 import io
 import os
-import sys
 from datetime import UTC, datetime
-from pathlib import Path
+from urllib.parse import urlsplit
 
 import pandas as pd
 import pyarrow as pa
@@ -325,6 +335,14 @@ def required_env(name: str) -> str:
     return value
 
 
+def workspace_host(value: str) -> str:
+    """Só esquema + domínio: aceita a URL copiada do navegador (/settings/...?o=...)."""
+    parts = urlsplit(value if "://" in value else f"https://{value}")
+    if not parts.netloc:
+        raise SystemExit(f"DATABRICKS_HOST inválido: {value!r}")
+    return f"{parts.scheme}://{parts.netloc}"
+
+
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     tables = args.tables or list(QUERIES)
@@ -338,7 +356,8 @@ def main(argv: list[str] | None = None) -> int:
         from databricks.sdk import WorkspaceClient
 
         workspace = WorkspaceClient(
-            host=required_env("DATABRICKS_HOST"), token=required_env("DATABRICKS_TOKEN")
+            host=workspace_host(required_env("DATABRICKS_HOST")),
+            token=required_env("DATABRICKS_TOKEN"),
         )
 
     exported_at = datetime.now(UTC)

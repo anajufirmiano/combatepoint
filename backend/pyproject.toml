@@ -27,8 +27,8 @@ dev = [
     "ruff>=0.8",
     "moto[s3,server]>=5.0",
 ]
-# Exportação para o Databricks (scripts/sync_databricks.py). Fica fora da imagem
-# da API: rode com `uv run --group databricks python -m scripts.sync_databricks`.
+# Exportação para o Databricks (scripts/sync_databricks.py). Instalado na imagem da API
+# (backend/Dockerfile); fora do Docker: `uv run --group databricks python -m scripts.sync_databricks`.
 databricks = [
     "databricks-sdk>=0.72",
     "pandas>=2.2",
@@ -56,3 +56,5 @@ package = false
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["E501"]
+# Os scripts ajustam o sys.path antes de importar "app" (rodam como arquivo ou módulo)
+"scripts/*" = ["E402"]
