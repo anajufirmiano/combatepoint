@@ -228,7 +228,7 @@ async def directory(
     if sort == "distance" and distance is not None:
         stmt = stmt.order_by(distance, Gym.name)
     else:
-        stmt = stmt.order_by(func.unaccent(Gym.name), Gym.id)
+        stmt = stmt.order_by(func.lower(func.unaccent(Gym.name)), Gym.id)
     stmt = stmt.limit(limit).offset(offset)
     items = []
     for row in (await db.execute(stmt)).all():

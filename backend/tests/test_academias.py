@@ -166,17 +166,21 @@ async def test_directory_search_by_name_neighborhood_or_city(client, gym_owner, 
 
 
 async def test_directory_sorts_by_distance_or_name(client, gym_owner, athlete):
-    await _gym_at(client, gym_owner, "B Ipanema", "Ipanema", "Rio de Janeiro", IPANEMA)
-    await _gym_at(client, gym_owner, "C Copa", "Copacabana", "Rio de Janeiro", COPACABANA)
-    await _gym_at(client, gym_owner, "A Paulista", "Bela Vista", "São Paulo", SAO_PAULO)
+    await _gym_at(client, gym_owner, "Bravo Ipanema", "Ipanema", "Rio de Janeiro", IPANEMA)
+    await _gym_at(client, gym_owner, "Charlie Copa", "Copacabana", "Rio de Janeiro", COPACABANA)
+    await _gym_at(client, gym_owner, "Alfa Paulista", "Bela Vista", "São Paulo", SAO_PAULO)
     near_copa = {"lat": COPACABANA["lat"], "lng": COPACABANA["lng"]}
     r = await client.get(DIRECTORY, headers=auth(athlete), params=near_copa)
     body = r.json()
     # a academia do cadastro (Manaus) fica por último
-    assert [g["name"] for g in body][:3] == ["C Copa", "B Ipanema", "A Paulista"]
+    assert [g["name"] for g in body][:3] == ["Charlie Copa", "Bravo Ipanema", "Alfa Paulista"]
     assert body[0]["distance_m"] < 50 < body[1]["distance_m"]
     r = await client.get(DIRECTORY, headers=auth(athlete), params={**near_copa, "sort": "name"})
-    assert [g["name"] for g in r.json()][:3] == ["A Paulista", "Academia do Cadastro", "B Ipanema"]
+    assert [g["name"] for g in r.json()][:3] == [
+        "Academia do Cadastro",
+        "Alfa Paulista",
+        "Bravo Ipanema",
+    ]
     r = await client.get(DIRECTORY, headers=auth(athlete), params={"sort": "distance"})
     assert all(g["distance_m"] is None for g in r.json())
 
