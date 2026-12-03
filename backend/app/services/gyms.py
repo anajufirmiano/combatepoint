@@ -21,6 +21,8 @@ from app.schemas.gym import (
     GymNearbyOut,
     GymOut,
     GymUpdate,
+    VisitorFeeOut,
+    clear_fee_details,
 )
 from app.services import catalog
 from app.services.geo import geog_point, to_latlng, to_wkt_point
@@ -76,14 +78,19 @@ async def create_gym(db: AsyncSession, owner: User, data: GymCreate, *, commit: 
 
 async def update_gym(db: AsyncSession, gym: Gym, data: GymUpdate) -> Gym:
     changes = data.model_dump(exclude_unset=True)
-    if "logo_id" in changes:
+    for field, purpose in (
+        ("logo_id", MediaPurpose.GYM_LOGO),
+        ("cover_id", MediaPurpose.GYM_COVER),
+    ):
+        if field not in changes:
+            continue
         from app.services.media import require_active_asset
 
-        logo_id = changes.pop("logo_id")
-        if logo_id is not None:
+        media_id = changes.pop(field)
+        if media_id is not None:
             owner = await db.get(User, gym.owner_user_id)
-            await require_active_asset(db, logo_id, owner, MediaPurpose.GYM_LOGO)
-        gym.logo_id = logo_id
+            await require_active_asset(db, media_id, owner, purpose)
+        setattr(gym, field, media_id)
     if "modality_ids" in changes:
         gym.modalities = await catalog.load_modalities(db, changes.pop("modality_ids"))
     if "location" in changes:
@@ -93,6 +100,7 @@ async def update_gym(db: AsyncSession, gym: Gym, data: GymUpdate) -> Gym:
         changes["state"] = changes["state"].upper()
     for key, value in changes.items():
         setattr(gym, key, value)
+    clear_fee_details(gym)
     await db.commit()
     await db.refresh(gym)
     return gym
@@ -176,6 +184,7 @@ async def directory(
     sort: Literal["distance", "name"],
     modality_id: int | None,
     favorites: bool,
+    open_today_only: bool = False,
     tz: str,
     limit: int,
     offset: int,
@@ -193,13 +202,14 @@ async def directory(
         )
     )
     # Treino livre hoje que ainda não terminou
-    open_today = exists(
+    open_today_cond = exists(
         upcoming.where(
             EventOccurrence.starts_at >= day_start,
             EventOccurrence.starts_at < day_end,
             EventOccurrence.ends_at > now,
         )
-    ).label("open_mat_today")
+    )
+    open_today = open_today_cond.label("open_mat_today")
     next_at = (
         upcoming.where(EventOccurrence.ends_at > now)
         .order_by(EventOccurrence.starts_at)
@@ -221,6 +231,8 @@ async def directory(
                 gym_modalities.c.gym_id == Gym.id, gym_modalities.c.modality_id == modality_id
             )
         )
+    if open_today_only:
+        stmt = stmt.where(open_today_cond)
     if favorites:
         stmt = stmt.where(
             exists().where(FavoriteGym.gym_id == Gym.id, FavoriteGym.athlete_id == viewer.id)
@@ -239,6 +251,7 @@ async def directory(
                 **gym_brief(gym).model_dump(),
                 state=gym.state,
                 instagram=gym.instagram,
+                visitor_fee=gym.visitor_fee,
                 modalities=[ModalityBrief.model_validate(m) for m in gym.modalities],
                 distance_m=round(dist, 1) if dist is not None else None,
                 open_mat_today=bool(is_open),
@@ -257,6 +270,8 @@ def gym_brief(gym: Gym) -> GymBrief:
         city=gym.city,
         location=to_latlng(gym.location),
         logo_url=media_url(gym.logo),
+        cover_url=media_url(gym.cover),
+        is_verified=gym.is_verified,
     )
 
 
@@ -282,7 +297,13 @@ def gym_out(gym: Gym) -> GymOut:
         instagram=gym.instagram,
         website=gym.website,
         house_rules=gym.house_rules,
+        head_instructor=gym.head_instructor,
+        visitor_fee=gym.visitor_fee,
+        visitor_fee_cents=gym.visitor_fee_cents,
+        visitor_fee_payment=gym.visitor_fee_payment,
+        pix_key=gym.pix_key,
         logo_url=media_url(gym.logo),
+        cover_url=media_url(gym.cover),
         modalities=[ModalityBrief.model_validate(m) for m in gym.modalities],
     )
 
@@ -291,3 +312,14 @@ def full_address(gym: Gym) -> str:
     street = ", ".join(p for p in [gym.street, gym.number] if p)
     parts = [street, gym.complement, gym.neighborhood, f"{gym.city} - {gym.state}"]
     return " · ".join(p for p in parts if p)
+
+
+def visitor_fee_out(gym: Gym) -> VisitorFeeOut | None:
+    if gym.visitor_fee is None:
+        return None
+    return VisitorFeeOut(
+        visitor_fee=gym.visitor_fee,
+        visitor_fee_cents=gym.visitor_fee_cents,
+        visitor_fee_payment=gym.visitor_fee_payment,
+        pix_key=gym.pix_key,
+    )

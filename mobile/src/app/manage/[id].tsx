@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
@@ -17,7 +18,7 @@ import { StatusTag } from '@/components/tags';
 import { Text } from '@/components/text';
 import { Badge, Button, Card, EmptyState, ErrorState, Loading, SectionTitle, TextField } from '@/components/ui';
 import { formatLongDate, formatTimeRange } from '@/lib/dates';
-import { formatExperience } from '@/lib/format';
+import { SEX_LABEL, formatModalities } from '@/lib/grading';
 import { colors, font, fonts, radius, spacing } from '@/lib/theme';
 
 export default function ManageOccurrence() {
@@ -208,17 +209,21 @@ function Stat({ value, label, sub, highlight }: { value: number; label: string; 
 }
 
 function AttendeeCard({ a, children }: { a: Attendee; children?: React.ReactNode }) {
-  const detail = a.modalities
-    .map((m) => [m.modality.name, m.rank?.name ?? formatExperience(m.experience_months)].filter(Boolean).join(' '))
-    .join(' · ');
+  const detail = formatModalities(a.modalities);
+  const who = [a.sex ? SEX_LABEL[a.sex] : null, a.age != null ? `${a.age} anos` : null].filter(Boolean).join(' · ');
   return (
     <Card>
       <View style={styles.attendeeHead}>
         <View style={styles.avatar}>
-          <Text style={styles.avatarText}>{a.full_name.slice(0, 1).toUpperCase()}</Text>
+          {a.avatar_url ? (
+            <Image source={{ uri: a.avatar_url }} style={StyleSheet.absoluteFill} contentFit="cover" />
+          ) : (
+            <Text style={styles.avatarText}>{a.full_name.slice(0, 1).toUpperCase()}</Text>
+          )}
         </View>
         <View style={{ flex: 1, gap: 2 }}>
           <Text style={styles.name}>{a.full_name}</Text>
+          {who ? <Text style={styles.level}>{who}</Text> : null}
           {detail ? <Text style={font.caption}>{detail}</Text> : null}
           {a.approx_weight_kg ? <Text style={font.caption}>~{a.approx_weight_kg} kg</Text> : null}
         </View>
@@ -231,6 +236,7 @@ function AttendeeCard({ a, children }: { a: Attendee; children?: React.ReactNode
 }
 
 const styles = StyleSheet.create({
+  level: { ...font.caption, color: colors.textPrimary },
   container: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xxl * 2 },
   when: { ...font.numeric, color: colors.primary, fontSize: 15 },
   stats: { flexDirection: 'row', gap: spacing.sm },
@@ -250,6 +256,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: radius.md,
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.surfaceElevated,

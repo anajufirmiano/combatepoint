@@ -4,7 +4,8 @@ from tests.conftest import auth, register
 async def test_register_login_me(client):
     tokens = await register(client, "Ana@Example.com", "athlete")
     assert tokens["user"]["role"] == "athlete"
-    assert tokens["user"]["profile_completed"] is False
+    # atleta: o perfil nasce no cadastro (nascimento, sexo e graduação)
+    assert tokens["user"]["profile_completed"] is True
 
     # e-mail é case-insensitive (citext)
     r = await client.post(
@@ -24,6 +25,9 @@ async def test_duplicate_email_and_wrong_password(client):
             "email": "X@example.com",
             "password": "outra-senha-1",
             "role": "athlete",
+            "birth_date": "1990-01-01",
+            "sex": "female",
+            "modality": {"modality_id": 1, "rank_id": 1},
         },
     )
     assert r.status_code == 409

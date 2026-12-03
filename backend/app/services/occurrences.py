@@ -10,7 +10,7 @@ from app.schemas.catalog import ModalityBrief
 from app.schemas.event import GymAgendaItem, MapPin, OccurrenceDetailOut, OccurrenceOut
 from app.services.events import equipment_out
 from app.services.geo import to_latlng
-from app.services.gyms import full_address, gym_brief
+from app.services.gyms import full_address, gym_brief, visitor_fee_out
 
 
 def occurrence_out(occ: EventOccurrence, distance_m: float | None = None) -> OccurrenceOut:
@@ -49,6 +49,7 @@ def occurrence_detail_out(occ: EventOccurrence, distance_m: float | None) -> Occ
         house_rules=e.gym.house_rules,
         address=e.address_override or full_address(e.gym),
         equipment=equipment_out(e),
+        visitor_fee=visitor_fee_out(e.gym),
     )
 
 

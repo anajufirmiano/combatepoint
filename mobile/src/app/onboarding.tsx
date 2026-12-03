@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as Location from 'expo-location';
 import { useState } from 'react';
-import { Controller, useForm } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -21,11 +21,14 @@ import {
   type AthleteModalityValue,
   AthleteModalityPicker,
   ModalityChips,
+  missingGraduation,
 } from '@/components/modality-picker';
+import { BirthDateField, SexPicker } from '@/components/athlete-fields';
 import { LocationPicker } from '@/components/location-picker';
 import { Button, ErrorState, Loading, SectionTitle, TextField } from '@/components/ui';
 import { instagramSchema, normalizeInstagram } from '@/lib/auth-forms';
 import { parseDecimal } from '@/lib/forms';
+import { ageFromText, keepValidGraduation, parseBirthDate } from '@/lib/grading';
 import { colors, font, radius, spacing } from '@/lib/theme';
 import { useCurrentLocation } from '@/hooks/use-location';
 import { useSession } from '@/stores/session';
@@ -69,6 +72,8 @@ const athleteSchema = z.object({
   full_name: z.string().trim().min(2, 'Informe seu nome'),
   city: optional,
   neighborhood: optional,
+  birth: z.string().refine((v) => ageFromText(v) != null, 'Data inválida (DD/MM/AAAA)'),
+  sex: z.enum(['male', 'female'], { message: 'Escolha o sexo' }),
   weight: z
     .string()
     .optional()
@@ -87,8 +92,15 @@ function AthleteForm({ modalities }: { modalities: ModalityList }) {
   const signupName = useSession((s) => s.user?.full_name ?? '');
   const { control, handleSubmit, formState } = useForm<AthleteValues>({
     resolver: zodResolver(athleteSchema),
-    defaultValues: { full_name: signupName, city: '', neighborhood: '', weight: '' },
+    defaultValues: {
+      full_name: signupName,
+      city: '',
+      neighborhood: '',
+      weight: '',
+      birth: '',
+    },
   });
+  const birth = useWatch({ control, name: 'birth' });
 
   const askLocation = async () => {
     const { status } = await Location.requestForegroundPermissionsAsync();
@@ -106,6 +118,17 @@ function AthleteForm({ modalities }: { modalities: ModalityList }) {
       setError('Escolha pelo menos uma modalidade.');
       return;
     }
+    const age = ageFromText(v.birth);
+    const valid = selected.map((sel) => {
+      const m = modalities.find((x) => x.id === sel.modality_id);
+      return m && m.ranks.length ? keepValidGraduation(m, age, sel) : sel;
+    });
+    const missing = missingGraduation(modalities, valid);
+    if (missing) {
+      setSelected(valid);
+      setError(missing);
+      return;
+    }
     setError(null);
     try {
       await unwrap(
@@ -115,8 +138,10 @@ function AthleteForm({ modalities }: { modalities: ModalityList }) {
             city: blankToNull(v.city),
             neighborhood: blankToNull(v.neighborhood),
             approx_weight_kg: v.weight?.trim() ? parseDecimal(v.weight) : null,
+            birth_date: parseBirthDate(v.birth)!,
+            sex: v.sex,
             home_location: home,
-            modalities: selected,
+            modalities: valid,
           },
         }),
       );
@@ -135,8 +160,18 @@ function AthleteForm({ modalities }: { modalities: ModalityList }) {
         control={control}
         name="full_name"
         render={({ field, fieldState }) => (
-          <TextField label="Nome" value={field.value} onChangeText={field.onChange} autoComplete="name" error={fieldState.error?.message} />
+          <TextField label="Nome completo" value={field.value} onChangeText={field.onChange} autoComplete="name" error={fieldState.error?.message} />
         )}
+      />
+      <Controller
+        control={control}
+        name="birth"
+        render={({ field, fieldState }) => <BirthDateField value={field.value} onChange={field.onChange} error={fieldState.error?.message} />}
+      />
+      <Controller
+        control={control}
+        name="sex"
+        render={({ field, fieldState }) => <SexPicker value={field.value} onChange={field.onChange} error={fieldState.error?.message} />}
       />
       <View style={styles.row}>
         <View style={{ flex: 1 }}>
@@ -169,7 +204,7 @@ function AthleteForm({ modalities }: { modalities: ModalityList }) {
       />
 
       <SectionTitle>Modalidades</SectionTitle>
-      <AthleteModalityPicker modalities={modalities} value={selected} onChange={setSelected} />
+      <AthleteModalityPicker modalities={modalities} value={selected} onChange={setSelected} age={ageFromText(birth)} />
 
       <SectionTitle>Localização</SectionTitle>
       {home ? (

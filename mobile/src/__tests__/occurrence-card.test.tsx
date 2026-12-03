@@ -28,6 +28,7 @@ const base: Occurrence = {
   gym: {
     id: 'g1',
     name: 'Academia Leão',
+    is_verified: false,
     slug: 'academia-leao',
     neighborhood: 'Botafogo',
     city: 'Rio de Janeiro',

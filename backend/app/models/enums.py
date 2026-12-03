@@ -66,7 +66,27 @@ class CheckinMethod(StrEnum):
 class MediaPurpose(StrEnum):
     AVATAR = "avatar"
     GYM_LOGO = "gym_logo"
+    GYM_COVER = "gym_cover"
     GALLERY = "gallery"
+
+
+class Sex(StrEnum):
+    MALE = "male"
+    FEMALE = "female"
+
+
+class VisitorFee(StrEnum):
+    """Taxa de visitante da academia (open mat)."""
+
+    FREE = "free"
+    PAID = "paid"
+
+
+class FeePayment(StrEnum):
+    """Quando o visitante paga a taxa. O app não intermedeia pagamentos."""
+
+    ON_SITE = "on_site"
+    PIX_BEFORE = "pix_before"
 
 
 class PhotoKind(StrEnum):

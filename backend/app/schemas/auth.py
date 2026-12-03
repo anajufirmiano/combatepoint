@@ -1,8 +1,10 @@
 import uuid
+from datetime import date
 
 from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
 
-from app.models.enums import UserRole
+from app.models.enums import Sex, UserRole
+from app.schemas.athlete import AthleteModalityIn
 from app.schemas.gym import GymCreate
 
 
@@ -16,8 +18,10 @@ def _squash(v: str | None) -> str | None:
 class RegisterIn(BaseModel):
     """Cadastro por perfil.
 
-    - Atleta: `full_name` obrigatório; academia que frequenta opcional
-      (`home_gym_id` de uma academia cadastrada ou `home_gym_name` digitado).
+    - Atleta: nome, data de nascimento, sexo e modalidade com graduação, nesta
+      ordem no app; academia que frequenta opcional (`home_gym_id` de uma
+      academia cadastrada ou `home_gym_name` digitado). O perfil de atleta
+      nasce junto com a conta.
     - Academia / Organizador: `gym` obrigatório (nome, endereço, ponto no mapa,
       modalidades e Instagram); o nome da academia vira o nome da conta.
     """
@@ -28,6 +32,9 @@ class RegisterIn(BaseModel):
     role: UserRole
     home_gym_id: uuid.UUID | None = None
     home_gym_name: str | None = Field(default=None, max_length=120)
+    birth_date: date | None = None
+    sex: Sex | None = None
+    modality: AthleteModalityIn | None = None
     gym: GymCreate | None = None
 
     @field_validator("full_name", "home_gym_name")
@@ -42,12 +49,21 @@ class RegisterIn(BaseModel):
                 raise ValueError("Informe seu nome")
             if self.gym is not None:
                 raise ValueError("Dados de academia só valem para o perfil Academia")
+            if self.birth_date is None:
+                raise ValueError("Informe sua data de nascimento")
+            if self.birth_date >= date.today():
+                raise ValueError("Data de nascimento inválida")
+            if self.sex is None:
+                raise ValueError("Informe o sexo")
+            if self.modality is None:
+                raise ValueError("Escolha a modalidade")
             if self.home_gym_id is not None:
                 self.home_gym_name = None
         else:
             if self.gym is None:
                 raise ValueError("Informe os dados da academia")
             self.full_name = _squash(self.gym.name)
+            self.birth_date = self.sex = self.modality = None
             self.home_gym_id = None
             self.home_gym_name = None
         return self

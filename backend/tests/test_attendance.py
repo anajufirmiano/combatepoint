@@ -44,9 +44,17 @@ async def test_open_training_confirms_immediately(client, gym_owner):
     assert r.json()["status"] == "confirmed"
 
 
-async def test_profile_required_and_gym_cannot_attend(client, gym_owner):
+async def test_profile_required_and_gym_cannot_attend(client, gym_owner, db):
+    from sqlalchemy import delete
+
+    from app.models import AthleteProfile
+
     _, _, occ_id = await _setup(client, gym_owner)
     bare = await register(client, "semperfil@example.com", "athlete")
+    # conta antiga, de antes do perfil nascer no cadastro
+    me = (await client.get("/api/v1/me", headers=auth(bare))).json()
+    await db.execute(delete(AthleteProfile).where(AthleteProfile.user_id == me["id"]))
+    await db.commit()
     r = await client.post(f"/api/v1/occurrences/{occ_id}/attendance", headers=auth(bare), json={})
     assert r.status_code == 409
     r = await client.post(

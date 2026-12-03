@@ -28,13 +28,17 @@ export function PhotoGallery({
   canAdd,
   title = 'Fotos',
   emptyText,
+  maxPerUser,
 }: {
   target: PhotoTarget;
   ownerUserId: string;
   canAdd: boolean;
   title?: string;
   emptyText: string;
+  /** Cota por pessoa (mural do treino). Sem ela, não há limite na tela. */
+  maxPerUser?: number;
 }) {
+  const me = useSession((s) => s.user?.id);
   const photos = usePhotos(target);
   const add = useAddPhotos(target);
   const [progress, setProgress] = useState<string | null>(null);
@@ -43,12 +47,15 @@ export function PhotoGallery({
   // A tela tem padding de 16 de cada lado
   const size = Math.floor((width - spacing.lg * 2 - GAP * (COLUMNS - 1)) / COLUMNS);
   const items = photos.data?.items ?? [];
+  const mine = items.filter((p) => p.author.user_id === me).length;
+  const left = maxPerUser == null ? null : Math.max(maxPerUser - mine, 0);
+  const showAdd = canAdd && left !== 0;
 
   const addPhotos = async () => {
     const source = await chooseSource();
     if (!source) return;
     try {
-      const picked = await pickImages('gallery', source, true);
+      const picked = await pickImages('gallery', source, left ?? true);
       if (!picked.length) return;
       const ids: string[] = [];
       for (const [i, image] of picked.entries()) {
@@ -70,7 +77,7 @@ export function PhotoGallery({
         <View style={{ flex: 1 }}>
           <SectionTitle>{title}</SectionTitle>
         </View>
-        {canAdd ? (
+        {showAdd ? (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Adicionar fotos"
@@ -82,6 +89,13 @@ export function PhotoGallery({
           </Pressable>
         ) : null}
       </View>
+      {canAdd && left != null && maxPerUser != null ? (
+        <Text style={font.caption}>
+          {left === 0
+            ? `Você já postou ${maxPerUser} fotos neste mural. Apague uma para postar outra.`
+            : `Até ${maxPerUser} fotos por pessoa. Você ainda pode postar ${left}.`}
+        </Text>
+      ) : null}
       {progress ? <Text style={styles.progress}>{progress}</Text> : null}
 
       {photos.isPending ? (

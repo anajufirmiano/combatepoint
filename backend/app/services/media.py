@@ -46,8 +46,11 @@ EXTENSIONS = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "im
 async def request_upload(db: AsyncSession, user: User, data: UploadRequest) -> UploadTicket:
     if data.size_bytes > settings.max_upload_bytes:
         raise HTTPException(422, f"Arquivo maior que {settings.max_upload_bytes // 2**20} MB")
-    if data.purpose == MediaPurpose.GYM_LOGO and user.role != UserRole.GYM:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Logo é só para academias")
+    if (
+        data.purpose in (MediaPurpose.GYM_LOGO, MediaPurpose.GYM_COVER)
+        and user.role != UserRole.GYM
+    ):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Logo e capa são só para academias")
     if data.purpose == MediaPurpose.AVATAR and user.role != UserRole.ATHLETE:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Avatar é só para atletas")
     media_id = uuid.uuid4()
@@ -120,6 +123,26 @@ async def require_active_asset(
 # --- Galeria -----------------------------------------------------------------
 
 
+async def _check_mural_quota(
+    db: AsyncSession, occurrence_id: uuid.UUID, user: User, adding: int
+) -> None:
+    """Mural do treino: até N fotos por pessoa (atleta ou academia) em cada treino."""
+    already = await db.scalar(
+        select(func.count()).where(
+            GalleryPhoto.occurrence_id == occurrence_id,
+            GalleryPhoto.author_user_id == user.id,
+            GalleryPhoto.status == ContentStatus.ACTIVE,
+        )
+    )
+    limit = settings.max_photos_per_user_per_occurrence
+    if already + adding > limit:
+        left = max(limit - already, 0)
+        detail = f"Limite de {limit} fotos por treino"
+        if left:
+            detail += f": você ainda pode postar {left}"
+        raise HTTPException(422, detail)
+
+
 async def _attach_photos(
     db: AsyncSession,
     user: User,
@@ -139,6 +162,8 @@ async def _attach_photos(
     )
     if used:
         raise HTTPException(status.HTTP_409_CONFLICT, "Imagem já publicada")
+    if occurrence_id is not None:
+        await _check_mural_quota(db, occurrence_id, user, len(assets))
     photos = [
         GalleryPhoto(
             media_id=a.id,
@@ -158,6 +183,7 @@ async def _attach_photos(
 async def post_occurrence_photos(
     db: AsyncSession, occ: EventOccurrence, user: User, data: PhotoCreate
 ) -> list[GalleryPhoto]:
+    """Mural do treino: só a academia anfitriã e atletas com check-in feito."""
     gym = occ.event.gym
     if user.id == gym.owner_user_id:
         photos = await _attach_photos(
@@ -176,28 +202,19 @@ async def post_occurrence_photos(
         )
     else:
         if user.role != UserRole.ATHLETE:
-            raise HTTPException(status.HTTP_403_FORBIDDEN, "Só a academia dona ou atletas")
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "Só a academia anfitriã ou atletas")
         checked_in = await db.scalar(
             select(Attendance.id).where(
                 Attendance.occurrence_id == occ.id,
                 Attendance.athlete_id == user.id,
+                Attendance.status == AttendanceStatus.CONFIRMED,
                 Attendance.checked_in_at.is_not(None),
             )
         )
         if checked_in is None:
             raise HTTPException(
-                status.HTTP_403_FORBIDDEN, "Faça check-in no treino para postar fotos"
+                status.HTTP_403_FORBIDDEN, "Faça check-in no treino para postar no mural"
             )
-        already = await db.scalar(
-            select(func.count()).where(
-                GalleryPhoto.occurrence_id == occ.id,
-                GalleryPhoto.author_user_id == user.id,
-                GalleryPhoto.status == ContentStatus.ACTIVE,
-            )
-        )
-        limit = settings.max_photos_per_athlete_per_occurrence
-        if already + len(data.media_ids) > limit:
-            raise HTTPException(422, f"Limite de {limit} fotos por treino")
         photos = await _attach_photos(
             db, user, data, gym_id=gym.id, occurrence_id=occ.id, kind=PhotoKind.ATHLETE
         )

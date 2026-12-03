@@ -1014,6 +1014,8 @@ export interface components {
             modality_id: number;
             /** Rank Id */
             rank_id?: number | null;
+            /** Degree */
+            degree?: number | null;
             /** Experience Months */
             experience_months?: number | null;
         };
@@ -1021,6 +1023,8 @@ export interface components {
         AthleteModalityOut: {
             modality: components["schemas"]["ModalityBrief"];
             rank: components["schemas"]["RankOut"] | null;
+            /** Degree */
+            degree?: number | null;
             /** Experience Months */
             experience_months: number | null;
         };
@@ -1028,6 +1032,12 @@ export interface components {
         AthleteProfileIn: {
             /** Full Name */
             full_name: string;
+            /**
+             * Birth Date
+             * Format: date
+             */
+            birth_date: string;
+            sex: components["schemas"]["Sex"];
             /** City */
             city?: string | null;
             /** Neighborhood */
@@ -1055,6 +1065,11 @@ export interface components {
             avatar_url?: string | null;
             /** Avatar Id */
             avatar_id?: string | null;
+            /** Birth Date */
+            birth_date?: string | null;
+            /** Age */
+            age?: number | null;
+            sex?: components["schemas"]["Sex"] | null;
             /** City */
             city: string | null;
             /** Neighborhood */
@@ -1096,6 +1111,8 @@ export interface components {
              * @enum {string}
              */
             period: "month" | "all";
+            /** Month */
+            month?: string | null;
             /** Entries */
             entries: components["schemas"]["AthleteRankingEntry"][];
             me?: components["schemas"]["AthleteRankingEntry"] | null;
@@ -1157,6 +1174,9 @@ export interface components {
             full_name: string;
             /** Avatar Url */
             avatar_url: string | null;
+            sex?: components["schemas"]["Sex"] | null;
+            /** Age */
+            age?: number | null;
             /** Modalities */
             modalities: components["schemas"]["AthleteModalityOut"][];
             status: components["schemas"]["AttendanceStatus"];
@@ -1438,6 +1458,12 @@ export interface components {
             favorited_at: string;
             next_occurrence?: components["schemas"]["OccurrenceOut"] | null;
         };
+        /**
+         * FeePayment
+         * @description Quando o visitante paga a taxa. O app não intermedeia pagamentos.
+         * @enum {string}
+         */
+        FeePayment: "on_site" | "pix_before";
         /** ForgotPasswordIn */
         ForgotPasswordIn: {
             /**
@@ -1529,6 +1555,13 @@ export interface components {
             location: components["schemas"]["LatLng"];
             /** Logo Url */
             logo_url?: string | null;
+            /** Cover Url */
+            cover_url?: string | null;
+            /**
+             * Is Verified
+             * @default false
+             */
+            is_verified: boolean;
         };
         /** GymCreate */
         GymCreate: {
@@ -1566,6 +1599,14 @@ export interface components {
             website?: string | null;
             /** House Rules */
             house_rules?: string | null;
+            /** Head Instructor */
+            head_instructor?: string | null;
+            visitor_fee?: components["schemas"]["VisitorFee"] | null;
+            /** Visitor Fee Cents */
+            visitor_fee_cents?: number | null;
+            visitor_fee_payment?: components["schemas"]["FeePayment"] | null;
+            /** Pix Key */
+            pix_key?: string | null;
             /** Modality Ids */
             modality_ids: number[];
         };
@@ -1587,10 +1628,18 @@ export interface components {
             location: components["schemas"]["LatLng"];
             /** Logo Url */
             logo_url?: string | null;
+            /** Cover Url */
+            cover_url?: string | null;
+            /**
+             * Is Verified
+             * @default false
+             */
+            is_verified: boolean;
             /** State */
             state: string;
             /** Instagram */
             instagram: string | null;
+            visitor_fee?: components["schemas"]["VisitorFee"] | null;
             /** Modalities */
             modalities: components["schemas"]["ModalityBrief"][];
             /** Distance M */
@@ -1640,6 +1689,13 @@ export interface components {
             location: components["schemas"]["LatLng"];
             /** Logo Url */
             logo_url?: string | null;
+            /** Cover Url */
+            cover_url?: string | null;
+            /**
+             * Is Verified
+             * @default false
+             */
+            is_verified: boolean;
             /** Distance M */
             distance_m: number;
             /** Modalities */
@@ -1681,6 +1737,14 @@ export interface components {
             website?: string | null;
             /** House Rules */
             house_rules?: string | null;
+            /** Head Instructor */
+            head_instructor?: string | null;
+            visitor_fee?: components["schemas"]["VisitorFee"] | null;
+            /** Visitor Fee Cents */
+            visitor_fee_cents?: number | null;
+            visitor_fee_payment?: components["schemas"]["FeePayment"] | null;
+            /** Pix Key */
+            pix_key?: string | null;
             /**
              * Id
              * Format: uuid
@@ -1697,6 +1761,8 @@ export interface components {
             is_verified: boolean;
             /** Logo Url */
             logo_url?: string | null;
+            /** Cover Url */
+            cover_url?: string | null;
             /** Modalities */
             modalities: components["schemas"]["ModalityBrief"][];
         };
@@ -1731,6 +1797,8 @@ export interface components {
              * @enum {string}
              */
             period: "month" | "all";
+            /** Month */
+            month?: string | null;
             /** Entries */
             entries: components["schemas"]["GymRankingEntry"][];
             me?: components["schemas"]["GymRankingEntry"] | null;
@@ -1739,6 +1807,8 @@ export interface components {
         GymUpdate: {
             /** Logo Id */
             logo_id?: string | null;
+            /** Cover Id */
+            cover_id?: string | null;
             /** Name */
             name?: string | null;
             /** Description */
@@ -1770,6 +1840,14 @@ export interface components {
             website?: string | null;
             /** House Rules */
             house_rules?: string | null;
+            /** Head Instructor */
+            head_instructor?: string | null;
+            visitor_fee?: components["schemas"]["VisitorFee"] | null;
+            /** Visitor Fee Cents */
+            visitor_fee_cents?: number | null;
+            visitor_fee_payment?: components["schemas"]["FeePayment"] | null;
+            /** Pix Key */
+            pix_key?: string | null;
             /** Modality Ids */
             modality_ids?: number[] | null;
         };
@@ -1846,7 +1924,7 @@ export interface components {
          * MediaPurpose
          * @enum {string}
          */
-        MediaPurpose: "avatar" | "gym_logo" | "gallery";
+        MediaPurpose: "avatar" | "gym_logo" | "gym_cover" | "gallery";
         /** ModalityBrief */
         ModalityBrief: {
             /** Id */
@@ -1871,6 +1949,10 @@ export interface components {
             /** Name */
             name: string;
             category: components["schemas"]["ModalityCategory"];
+            /** Rank Label */
+            rank_label: string;
+            /** Degrees Min Age */
+            degrees_min_age?: number | null;
             /** Ranks */
             ranks: components["schemas"]["RankOut"][];
         };
@@ -2080,6 +2162,7 @@ export interface components {
             address: string;
             /** Equipment */
             equipment: components["schemas"]["EventEquipmentOut"][];
+            visitor_fee?: components["schemas"]["VisitorFeeOut"] | null;
         };
         /**
          * OccurrenceOut
@@ -2239,6 +2322,10 @@ export interface components {
             name: string;
             /** Sort Order */
             sort_order: number;
+            /** Min Age */
+            min_age?: number | null;
+            /** Max Age */
+            max_age?: number | null;
         };
         /**
          * Recurrence
@@ -2271,8 +2358,10 @@ export interface components {
          * RegisterIn
          * @description Cadastro por perfil.
          *
-         *     - Atleta: `full_name` obrigatório; academia que frequenta opcional
-         *       (`home_gym_id` de uma academia cadastrada ou `home_gym_name` digitado).
+         *     - Atleta: nome, data de nascimento, sexo e modalidade com graduação, nesta
+         *       ordem no app; academia que frequenta opcional (`home_gym_id` de uma
+         *       academia cadastrada ou `home_gym_name` digitado). O perfil de atleta
+         *       nasce junto com a conta.
          *     - Academia / Organizador: `gym` obrigatório (nome, endereço, ponto no mapa,
          *       modalidades e Instagram); o nome da academia vira o nome da conta.
          */
@@ -2291,6 +2380,10 @@ export interface components {
             home_gym_id?: string | null;
             /** Home Gym Name */
             home_gym_name?: string | null;
+            /** Birth Date */
+            birth_date?: string | null;
+            sex?: components["schemas"]["Sex"] | null;
+            modality?: components["schemas"]["AthleteModalityIn"] | null;
             gym?: components["schemas"]["GymCreate"] | null;
         };
         /** ReportIn */
@@ -2336,6 +2429,11 @@ export interface components {
             /** New Password */
             new_password: string;
         };
+        /**
+         * Sex
+         * @enum {string}
+         */
+        Sex: "male" | "female";
         /**
          * SkillLevel
          * @enum {string}
@@ -2440,6 +2538,24 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /**
+         * VisitorFee
+         * @description Taxa de visitante da academia (open mat).
+         * @enum {string}
+         */
+        VisitorFee: "free" | "paid";
+        /**
+         * VisitorFeeOut
+         * @description Taxa de visitante mostrada no treino (vem do cadastro da academia).
+         */
+        VisitorFeeOut: {
+            visitor_fee: components["schemas"]["VisitorFee"];
+            /** Visitor Fee Cents */
+            visitor_fee_cents?: number | null;
+            visitor_fee_payment?: components["schemas"]["FeePayment"] | null;
+            /** Pix Key */
+            pix_key?: string | null;
         };
     };
     responses: never;
@@ -2985,6 +3101,8 @@ export interface operations {
                 sort?: "distance" | "name";
                 modality_id?: number | null;
                 favorites?: boolean;
+                /** @description Só academias com treino livre hoje */
+                open_today?: boolean;
                 tz?: string;
                 limit?: number;
                 offset?: number;
@@ -4530,6 +4648,8 @@ export interface operations {
             query?: {
                 period?: "month" | "all";
                 limit?: number;
+                /** @description Mês do ranking mensal (AAAA-MM). Vazio = mês atual. */
+                month?: string | null;
             };
             header?: never;
             path?: never;
@@ -4562,6 +4682,8 @@ export interface operations {
             query?: {
                 period?: "month" | "all";
                 limit?: number;
+                /** @description Mês do ranking mensal (AAAA-MM). Vazio = mês atual. */
+                month?: string | null;
             };
             header?: never;
             path?: never;

@@ -14,7 +14,7 @@ from app.models.enums import (
 )
 from app.schemas.catalog import EquipmentOut, ModalityBrief
 from app.schemas.common import LatLng
-from app.schemas.gym import GymBrief
+from app.schemas.gym import GymBrief, VisitorFeeOut
 
 Weekday = Literal["MO", "TU", "WE", "TH", "FR", "SA", "SU"]
 
@@ -153,6 +153,8 @@ class OccurrenceDetailOut(OccurrenceOut):
     house_rules: str | None
     address: str
     equipment: list[EventEquipmentOut]
+    # Taxa de visitante da academia (None = não informada)
+    visitor_fee: VisitorFeeOut | None = None
 
 
 class MapPin(BaseModel):

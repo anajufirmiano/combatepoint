@@ -25,6 +25,7 @@ import {
 import type { Attendee, OccurrenceDetail } from '@/api/types';
 import { Icon } from '@/components/icon';
 import { PhotoGallery } from '@/components/photo-gallery';
+import { VisitorFeeCard } from '@/components/gym/visitor-fee';
 import { AccessTags, ModalityTag, StatusTag, TodayTag } from '@/components/tags';
 import { Badge, Button, Card, ErrorState, Loading, SectionTitle } from '@/components/ui';
 import { formatDayLabel, formatLongDate, formatTimeRange } from '@/lib/dates';
@@ -35,8 +36,8 @@ import {
   LEVEL_LABEL,
   TRAINING_TYPE_LABEL,
   formatDistance,
-  formatExperience,
 } from '@/lib/format';
+import { SEX_LABEL, formatModalities } from '@/lib/grading';
 import { colors, font, radius, spacing } from '@/lib/theme';
 import { useCurrentLocation } from '@/hooks/use-location';
 import { useSession } from '@/stores/session';
@@ -99,6 +100,8 @@ function Detail({ o }: { o: OccurrenceDetail }) {
           <Button title="Abrir rota" variant="secondary" onPress={() => openDirections(o.location)} />
         </Card>
 
+        <VisitorFeeCard fee={o.visitor_fee} />
+
         <OwnerBox o={o} />
         <AttendanceBox o={o} />
 
@@ -147,7 +150,9 @@ function OwnerBox({ o }: { o: OccurrenceDetail }) {
   );
 }
 
-/** Fotos do treino: a academia dona posta as oficiais; atletas, depois do check-in. */
+/** Mural do treino: a academia anfitriã e atletas com check-in postam até 3 fotos cada. */
+const MURAL_PHOTOS_PER_PERSON = 3;
+
 function OccurrencePhotos({ o }: { o: OccurrenceDetail }) {
   const user = useSession((s) => s.user);
   const isGym = user?.role === 'gym';
@@ -163,9 +168,12 @@ function OccurrencePhotos({ o }: { o: OccurrenceDetail }) {
       target={{ occurrenceId: o.id }}
       ownerUserId={isOwner ? (user?.id ?? '') : ''}
       canAdd={isOwner || checkedIn}
-      title="Fotos do treino"
+      maxPerUser={MURAL_PHOTOS_PER_PERSON}
+      title="Mural do Treino"
       emptyText={
-        isOwner || checkedIn ? 'Nenhuma foto ainda. Que tal postar a primeira?' : 'Quem fizer check-in pode postar fotos deste treino.'
+        isOwner || checkedIn
+          ? 'O mural está vazio. Que tal postar a primeira foto?'
+          : 'Quem fizer check-in neste treino pode postar até 3 fotos no mural.'
       }
     />
   );
@@ -272,9 +280,8 @@ function AttendeeRow({ a }: { a: Attendee }) {
   const me = useSession((s) => s.user?.id);
   const block = useBlockUser();
   const report = useReport();
-  const detail = a.modalities
-    .map((m) => [m.modality.name, m.rank?.name ?? formatExperience(m.experience_months)].filter(Boolean).join(' '))
-    .join(' · ');
+  const detail = formatModalities(a.modalities);
+  const who = [a.sex ? SEX_LABEL[a.sex] : null, a.age != null ? `${a.age} anos` : null].filter(Boolean).join(' · ');
   const options = () =>
     Alert.alert(a.full_name, undefined, [
       {
@@ -304,6 +311,7 @@ function AttendeeRow({ a }: { a: Attendee }) {
       </View>
       <View style={{ flex: 1 }}>
         <Text style={styles.attendeeName}>{a.full_name}</Text>
+        {who ? <Text style={font.caption}>{who}</Text> : null}
         {detail ? <Text style={font.caption}>{detail}</Text> : null}
       </View>
       {a.status === 'pending' ? <Badge label="Pendente" tone="warning" /> : null}

@@ -4,7 +4,9 @@ import { Text } from '@/components/text';
 
 import type { Modality } from '@/api/types';
 import { FAMILY, FamilyTag, familyOf } from '@/components/tags';
+import { GraduationPicker } from '@/components/athlete-fields';
 import { Chip, TextField } from '@/components/ui';
+import { ATHLETE_MODALITY_SLUGS } from '@/lib/grading';
 import { colors, fonts, radius, spacing } from '@/lib/theme';
 
 const familyStyle = (m: Modality) => FAMILY[familyOf(m.category)];
@@ -12,6 +14,7 @@ const familyStyle = (m: Modality) => FAMILY[familyOf(m.category)];
 export type AthleteModalityValue = {
   modality_id: number;
   rank_id: number | null;
+  degree?: number | null;
   experience_months: number | null;
 };
 
@@ -56,40 +59,51 @@ export function ModalityChips({
 }
 
 /**
- * Modalidades do atleta: cada uma com graduação (quando a modalidade tem
- * faixas/graus) ou tempo de prática em meses.
+ * Modalidades do atleta (Editar perfil): cada uma com a graduação da
+ * modalidade e da idade (faixa, prajied ou nível do boxe). Modalidades
+ * antigas sem graduação (wrestling, MMA) seguem com tempo de prática.
  */
 export function AthleteModalityPicker({
   modalities,
   value,
   onChange,
+  age,
 }: {
   modalities: Modality[];
   value: AthleteModalityValue[];
   onChange: (v: AthleteModalityValue[]) => void;
+  age: number | null;
 }) {
   const ids = value.map((v) => v.modality_id);
+  const offered = modalities.filter(
+    (m) => (ATHLETE_MODALITY_SLUGS as readonly string[]).includes(m.slug) || ids.includes(m.id),
+  );
   const update = (id: number, patch: Partial<AthleteModalityValue>) =>
     onChange(value.map((v) => (v.modality_id === id ? { ...v, ...patch } : v)));
 
   return (
     <View style={{ gap: spacing.lg }}>
-      <ModalityChips
-        modalities={modalities}
-        selected={ids}
-        onChange={(next) =>
-          onChange(
-            next.map(
-              (id) =>
-                value.find((v) => v.modality_id === id) ?? {
-                  modality_id: id,
-                  rank_id: null,
-                  experience_months: null,
-                },
-            ),
-          )
-        }
-      />
+      <View style={styles.wrap}>
+        {offered.map((m) => {
+          const on = ids.includes(m.id);
+          return (
+            <Chip
+              key={m.id}
+              label={m.name}
+              selected={on}
+              color={familyStyle(m).color}
+              tint={familyStyle(m).tint}
+              onPress={() =>
+                onChange(
+                  on
+                    ? value.filter((v) => v.modality_id !== m.id)
+                    : [...value, { modality_id: m.id, rank_id: null, degree: null, experience_months: null }],
+                )
+              }
+            />
+          );
+        })}
+      </View>
       {value.map((v) => {
         const m = modalities.find((x) => x.id === v.modality_id);
         if (!m) return null;
@@ -97,37 +111,40 @@ export function AthleteModalityPicker({
           <View key={m.id} style={styles.detail}>
             <Text style={styles.name}>{m.name}</Text>
             {m.ranks.length ? (
-              <>
-                <Text style={styles.hint}>Graduação</Text>
-                <View style={styles.wrap}>
-                  {m.ranks.map((r) => (
-                    <Chip
-                      key={r.id}
-                      label={r.name}
-                      selected={v.rank_id === r.id}
-                      color={familyStyle(m).color}
-                      tint={familyStyle(m).tint}
-                      onPress={() => update(m.id, { rank_id: v.rank_id === r.id ? null : r.id })}
-                    />
-                  ))}
-                </View>
-              </>
-            ) : null}
-            <TextField
-              label="Tempo de prática (meses)"
-              keyboardType="number-pad"
-              placeholder="Ex.: 18"
-              value={v.experience_months != null ? String(v.experience_months) : ''}
-              onChangeText={(t) => {
-                const n = parseInt(t.replace(/\D/g, ''), 10);
-                update(m.id, { experience_months: Number.isNaN(n) ? null : Math.min(n, 900) });
-              }}
-            />
+              <GraduationPicker
+                modality={m}
+                age={age}
+                value={{ rank_id: v.rank_id, degree: v.degree ?? null }}
+                onChange={(g) => update(m.id, { ...g, experience_months: null })}
+              />
+            ) : (
+              <TextField
+                label="Tempo de prática (meses)"
+                keyboardType="number-pad"
+                placeholder="Ex.: 18"
+                value={v.experience_months != null ? String(v.experience_months) : ''}
+                onChangeText={(t) => {
+                  const n = parseInt(t.replace(/\D/g, ''), 10);
+                  update(m.id, { experience_months: Number.isNaN(n) ? null : Math.min(n, 900) });
+                }}
+              />
+            )}
           </View>
         );
       })}
     </View>
   );
+}
+
+/** Mensagem de erro quando falta graduação (ou tempo) em alguma modalidade escolhida. */
+export function missingGraduation(modalities: Modality[], value: AthleteModalityValue[]): string | null {
+  for (const v of value) {
+    const m = modalities.find((x) => x.id === v.modality_id);
+    if (!m) continue;
+    if (m.ranks.length && v.rank_id == null) return `Escolha a ${m.rank_label.toLowerCase()} em ${m.name}.`;
+    if (!m.ranks.length && v.experience_months == null) return `Informe o tempo de prática em ${m.name}.`;
+  }
+  return null;
 }
 
 const styles = StyleSheet.create({

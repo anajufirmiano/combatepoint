@@ -10,10 +10,13 @@ import { errorMessage } from '@/api/client';
 import { useModalities, useMyGyms, useUpdateGym } from '@/api/queries';
 import type { Gym, LatLng, Modality } from '@/api/types';
 import { AvatarPicker } from '@/components/avatar-picker';
+import { CoverPicker } from '@/components/cover-picker';
+import { VisitorFeePicker } from '@/components/gym/visitor-fee';
 import { ModalityChips } from '@/components/modality-picker';
 import { Text } from '@/components/text';
 import { Button, ErrorState, Loading, SectionTitle, TextField } from '@/components/ui';
 import { DARK_MAP_STYLE } from '@/lib/map-style';
+import { feeAmountError, feeFromGym, feeToBody } from '@/lib/visitor-fee';
 import { colors, font, radius, spacing } from '@/lib/theme';
 
 const optional = z.string().trim().optional();
@@ -33,6 +36,7 @@ const schema = z.object({
   instagram: optional,
   website: optional,
   house_rules: z.string().trim().max(4000, 'Até 4000 caracteres').optional(),
+  head_instructor: z.string().trim().max(120, 'Até 120 caracteres').optional(),
 });
 type Values = z.infer<typeof schema>;
 const blankToNull = (v?: string) => (v && v.trim() ? v.trim() : null);
@@ -53,8 +57,10 @@ function Form({ gym, modalities }: { gym: Gym; modalities: Modality[] }) {
   const save = useUpdateGym(gym.id);
   // undefined = logo não mudou (o PATCH não mexe nele)
   const [logo, setLogo] = useState<{ id: string | null | undefined; uri: string | null }>({ id: undefined, uri: gym.logo_url ?? null });
+  const [cover, setCover] = useState<{ id: string | null | undefined; uri: string | null }>({ id: undefined, uri: gym.cover_url ?? null });
   const [pin, setPin] = useState<LatLng>(gym.location);
   const [modalityIds, setModalityIds] = useState<number[]>(gym.modalities.map((m) => m.id));
+  const [fee, setFee] = useState(() => feeFromGym(gym));
   const [error, setError] = useState<string | null>(null);
   const s = (v?: string | null) => v ?? '';
   const { control, handleSubmit } = useForm<Values>({
@@ -75,12 +81,18 @@ function Form({ gym, modalities }: { gym: Gym; modalities: Modality[] }) {
       instagram: gym.instagram ? `@${gym.instagram}` : '',
       website: s(gym.website),
       house_rules: s(gym.house_rules),
+      head_instructor: s(gym.head_instructor),
     },
   });
 
   const onSubmit = handleSubmit(async (v) => {
     if (!modalityIds.length) {
       setError('Escolha pelo menos uma modalidade.');
+      return;
+    }
+    const feeError = feeAmountError(fee);
+    if (feeError) {
+      setError(feeError);
       return;
     }
     setError(null);
@@ -101,9 +113,12 @@ function Form({ gym, modalities }: { gym: Gym; modalities: Modality[] }) {
         instagram: blankToNull(v.instagram?.replace(/^@/, '')),
         website: blankToNull(v.website),
         house_rules: blankToNull(v.house_rules),
+        head_instructor: blankToNull(v.head_instructor),
+        ...feeToBody(fee),
         location: pin,
         modality_ids: modalityIds,
         ...(logo.id !== undefined ? { logo_id: logo.id } : {}),
+        ...(cover.id !== undefined ? { cover_id: cover.id } : {}),
       });
       router.back();
     } catch (e) {
@@ -124,6 +139,7 @@ function Form({ gym, modalities }: { gym: Gym; modalities: Modality[] }) {
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+        <CoverPicker uri={cover.uri} onChange={(id, uri) => setCover({ id, uri })} />
         <AvatarPicker purpose="gym_logo" uri={logo.uri} fallback={gym.name} onChange={(id, uri) => setLogo({ id, uri })} />
         {field('name', 'Nome da academia')}
         {field('description', 'Sobre a academia', {
@@ -166,8 +182,13 @@ function Form({ gym, modalities }: { gym: Gym; modalities: Modality[] }) {
         <SectionTitle>Modalidades</SectionTitle>
         <ModalityChips modalities={modalities} selected={modalityIds} onChange={setModalityIds} />
 
+        <SectionTitle>Open mat</SectionTitle>
+        {field('head_instructor', 'Professor(a) responsável', { autoComplete: 'name', placeholder: 'Ex.: Prof. Ana Souza' })}
+        <Text style={font.label}>Taxa de visitante</Text>
+        <VisitorFeePicker value={fee} onChange={setFee} />
+
         <SectionTitle>Contato e redes</SectionTitle>
-        {field('whatsapp', 'WhatsApp', { keyboardType: 'phone-pad' })}
+        {field('whatsapp', 'WhatsApp de contato', { keyboardType: 'phone-pad', placeholder: '(21) 99999-0000' })}
         {field('phone', 'Telefone', { keyboardType: 'phone-pad' })}
         {field('instagram', 'Instagram', { autoCapitalize: 'none', placeholder: '@academia' })}
         {field('email', 'E-mail', { autoCapitalize: 'none', keyboardType: 'email-address' })}

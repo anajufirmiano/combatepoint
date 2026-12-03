@@ -1,10 +1,11 @@
 import uuid
 
-from sqlalchemy import Boolean, Column, ForeignKey, Index, String, Table, Text, text
+from sqlalchemy import Boolean, Column, ForeignKey, Index, Integer, String, Table, Text, text
 from sqlalchemy.dialects.postgresql import CITEXT
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.db.base import Base, CreatedAtMixin, TimestampMixin, UUIDPkMixin
+from app.db.base import Base, CreatedAtMixin, TimestampMixin, UUIDPkMixin, pg_enum
+from app.models.enums import FeePayment, VisitorFee
 from app.models.types import GeoPoint
 
 gym_modalities = Table(
@@ -36,6 +37,10 @@ class Gym(UUIDPkMixin, TimestampMixin, Base):
     logo_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("media_assets.id", ondelete="SET NULL")
     )
+    # Foto de capa (tatame/fachada) mostrada nos cards e no topo da academia
+    cover_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("media_assets.id", ondelete="SET NULL")
+    )
 
     street: Mapped[str | None] = mapped_column(Text)
     number: Mapped[str | None] = mapped_column(Text)
@@ -53,12 +58,26 @@ class Gym(UUIDPkMixin, TimestampMixin, Base):
     instagram: Mapped[str | None] = mapped_column(Text)
     website: Mapped[str | None] = mapped_column(Text)
     house_rules: Mapped[str | None] = mapped_column(Text)
+    # Professor(a) responsável pelo tatame
+    head_instructor: Mapped[str | None] = mapped_column(Text)
+    # Taxa de visitante: None = não informado. Sem pagamento dentro do app.
+    visitor_fee: Mapped[VisitorFee | None] = mapped_column(pg_enum(VisitorFee, "visitor_fee"))
+    visitor_fee_cents: Mapped[int | None] = mapped_column(Integer)
+    visitor_fee_payment: Mapped[FeePayment | None] = mapped_column(
+        pg_enum(FeePayment, "fee_payment")
+    )
+    pix_key: Mapped[str | None] = mapped_column(Text)
     is_verified: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
 
     owner: Mapped["User"] = relationship(  # noqa: F821
         back_populates="gyms", foreign_keys=[owner_user_id]
     )
-    logo: Mapped["MediaAsset | None"] = relationship(lazy="joined")  # noqa: F821
+    logo: Mapped["MediaAsset | None"] = relationship(  # noqa: F821
+        lazy="joined", foreign_keys=[logo_id]
+    )
+    cover: Mapped["MediaAsset | None"] = relationship(  # noqa: F821
+        lazy="joined", foreign_keys=[cover_id]
+    )
     modalities: Mapped[list["Modality"]] = relationship(  # noqa: F821
         secondary=gym_modalities, lazy="selectin", order_by="Modality.id"
     )

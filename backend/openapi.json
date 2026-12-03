@@ -911,6 +911,18 @@
             }
           },
           {
+            "name": "open_today",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Só academias com treino livre hoje",
+              "default": false,
+              "title": "Open Today"
+            },
+            "description": "Só academias com treino livre hoje"
+          },
+          {
             "name": "tz",
             "in": "query",
             "required": false,
@@ -3831,6 +3843,25 @@
               "default": 50,
               "title": "Limit"
             }
+          },
+          {
+            "name": "month",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Mês do ranking mensal (AAAA-MM). Vazio = mês atual.",
+              "title": "Month"
+            },
+            "description": "Mês do ranking mensal (AAAA-MM). Vazio = mês atual."
           }
         ],
         "responses": {
@@ -3896,6 +3927,25 @@
               "default": 50,
               "title": "Limit"
             }
+          },
+          {
+            "name": "month",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Mês do ranking mensal (AAAA-MM). Vazio = mês atual.",
+              "title": "Month"
+            },
+            "description": "Mês do ranking mensal (AAAA-MM). Vazio = mês atual."
           }
         ],
         "responses": {
@@ -3975,6 +4025,19 @@
             ],
             "title": "Rank Id"
           },
+          "degree": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 4.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Degree"
+          },
           "experience_months": {
             "anyOf": [
               {
@@ -4010,6 +4073,17 @@
               }
             ]
           },
+          "degree": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Degree"
+          },
           "experience_months": {
             "anyOf": [
               {
@@ -4037,6 +4111,14 @@
             "maxLength": 120,
             "minLength": 2,
             "title": "Full Name"
+          },
+          "birth_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Birth Date"
+          },
+          "sex": {
+            "$ref": "#/components/schemas/Sex"
           },
           "city": {
             "anyOf": [
@@ -4124,6 +4206,8 @@
         "type": "object",
         "required": [
           "full_name",
+          "birth_date",
+          "sex",
           "modalities"
         ],
         "title": "AthleteProfileIn"
@@ -4161,6 +4245,39 @@
               }
             ],
             "title": "Avatar Id"
+          },
+          "birth_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Birth Date"
+          },
+          "age": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Age"
+          },
+          "sex": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Sex"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "city": {
             "anyOf": [
@@ -4307,6 +4424,17 @@
               "all"
             ],
             "title": "Period"
+          },
+          "month": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Month"
           },
           "entries": {
             "items": {
@@ -4464,6 +4592,27 @@
               }
             ],
             "title": "Avatar Url"
+          },
+          "sex": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Sex"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "age": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Age"
           },
           "modalities": {
             "items": {
@@ -5384,6 +5533,15 @@
         ],
         "title": "FavoriteGymOut"
       },
+      "FeePayment": {
+        "type": "string",
+        "enum": [
+          "on_site",
+          "pix_before"
+        ],
+        "title": "FeePayment",
+        "description": "Quando o visitante paga a taxa. O app não intermedeia pagamentos."
+      },
       "ForgotPasswordIn": {
         "properties": {
           "email": {
@@ -5611,6 +5769,22 @@
               }
             ],
             "title": "Logo Url"
+          },
+          "cover_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Url"
+          },
+          "is_verified": {
+            "type": "boolean",
+            "title": "Is Verified",
+            "default": false
           }
         },
         "type": "object",
@@ -5782,6 +5956,63 @@
             ],
             "title": "House Rules"
           },
+          "head_instructor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Head Instructor"
+          },
+          "visitor_fee": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VisitorFee"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "visitor_fee_cents": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Visitor Fee Cents"
+          },
+          "visitor_fee_payment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FeePayment"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pix_key": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 140
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pix Key"
+          },
           "modality_ids": {
             "items": {
               "type": "integer"
@@ -5845,6 +6076,22 @@
             ],
             "title": "Logo Url"
           },
+          "cover_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Url"
+          },
+          "is_verified": {
+            "type": "boolean",
+            "title": "Is Verified",
+            "default": false
+          },
           "state": {
             "type": "string",
             "title": "State"
@@ -5859,6 +6106,16 @@
               }
             ],
             "title": "Instagram"
+          },
+          "visitor_fee": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VisitorFee"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "modalities": {
             "items": {
@@ -5995,6 +6252,22 @@
               }
             ],
             "title": "Logo Url"
+          },
+          "cover_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Url"
+          },
+          "is_verified": {
+            "type": "boolean",
+            "title": "Is Verified",
+            "default": false
           },
           "distance_m": {
             "type": "number",
@@ -6179,6 +6452,63 @@
             ],
             "title": "House Rules"
           },
+          "head_instructor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Head Instructor"
+          },
+          "visitor_fee": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VisitorFee"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "visitor_fee_cents": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Visitor Fee Cents"
+          },
+          "visitor_fee_payment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FeePayment"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pix_key": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 140
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pix Key"
+          },
           "id": {
             "type": "string",
             "format": "uuid",
@@ -6207,6 +6537,17 @@
               }
             ],
             "title": "Logo Url"
+          },
+          "cover_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Url"
           },
           "modalities": {
             "items": {
@@ -6307,6 +6648,17 @@
             ],
             "title": "Period"
           },
+          "month": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Month"
+          },
           "entries": {
             "items": {
               "$ref": "#/components/schemas/GymRankingEntry"
@@ -6345,6 +6697,18 @@
               }
             ],
             "title": "Logo Id"
+          },
+          "cover_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Id"
           },
           "name": {
             "anyOf": [
@@ -6525,6 +6889,63 @@
               }
             ],
             "title": "House Rules"
+          },
+          "head_instructor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Head Instructor"
+          },
+          "visitor_fee": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VisitorFee"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "visitor_fee_cents": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Visitor Fee Cents"
+          },
+          "visitor_fee_payment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FeePayment"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pix_key": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 140
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pix Key"
           },
           "modality_ids": {
             "anyOf": [
@@ -6742,6 +7163,7 @@
         "enum": [
           "avatar",
           "gym_logo",
+          "gym_cover",
           "gallery"
         ],
         "title": "MediaPurpose"
@@ -6799,6 +7221,21 @@
           "category": {
             "$ref": "#/components/schemas/ModalityCategory"
           },
+          "rank_label": {
+            "type": "string",
+            "title": "Rank Label"
+          },
+          "degrees_min_age": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Degrees Min Age"
+          },
           "ranks": {
             "items": {
               "$ref": "#/components/schemas/RankOut"
@@ -6813,6 +7250,7 @@
           "slug",
           "name",
           "category",
+          "rank_label",
           "ranks"
         ],
         "title": "ModalityOut"
@@ -7404,6 +7842,16 @@
             },
             "type": "array",
             "title": "Equipment"
+          },
+          "visitor_fee": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VisitorFeeOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -7864,6 +8312,28 @@
           "sort_order": {
             "type": "integer",
             "title": "Sort Order"
+          },
+          "min_age": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Age"
+          },
+          "max_age": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Age"
           }
         },
         "type": "object",
@@ -7992,6 +8462,38 @@
             ],
             "title": "Home Gym Name"
           },
+          "birth_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Birth Date"
+          },
+          "sex": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Sex"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "modality": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AthleteModalityIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "gym": {
             "anyOf": [
               {
@@ -8010,7 +8512,7 @@
           "role"
         ],
         "title": "RegisterIn",
-        "description": "Cadastro por perfil.\n\n- Atleta: `full_name` obrigatório; academia que frequenta opcional\n  (`home_gym_id` de uma academia cadastrada ou `home_gym_name` digitado).\n- Academia / Organizador: `gym` obrigatório (nome, endereço, ponto no mapa,\n  modalidades e Instagram); o nome da academia vira o nome da conta."
+        "description": "Cadastro por perfil.\n\n- Atleta: nome, data de nascimento, sexo e modalidade com graduação, nesta\n  ordem no app; academia que frequenta opcional (`home_gym_id` de uma\n  academia cadastrada ou `home_gym_name` digitado). O perfil de atleta\n  nasce junto com a conta.\n- Academia / Organizador: `gym` obrigatório (nome, endereço, ponto no mapa,\n  modalidades e Instagram); o nome da academia vira o nome da conta."
       },
       "ReportIn": {
         "properties": {
@@ -8098,6 +8600,14 @@
           "new_password"
         ],
         "title": "ResetPasswordIn"
+      },
+      "Sex": {
+        "type": "string",
+        "enum": [
+          "male",
+          "female"
+        ],
+        "title": "Sex"
       },
       "SkillLevel": {
         "type": "string",
@@ -8368,6 +8878,60 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "VisitorFee": {
+        "type": "string",
+        "enum": [
+          "free",
+          "paid"
+        ],
+        "title": "VisitorFee",
+        "description": "Taxa de visitante da academia (open mat)."
+      },
+      "VisitorFeeOut": {
+        "properties": {
+          "visitor_fee": {
+            "$ref": "#/components/schemas/VisitorFee"
+          },
+          "visitor_fee_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Visitor Fee Cents"
+          },
+          "visitor_fee_payment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FeePayment"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pix_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pix Key"
+          }
+        },
+        "type": "object",
+        "required": [
+          "visitor_fee"
+        ],
+        "title": "VisitorFeeOut",
+        "description": "Taxa de visitante mostrada no treino (vem do cadastro da academia)."
       }
     },
     "securitySchemes": {

@@ -39,7 +39,8 @@ class Settings(BaseSettings):
     s3_public_base_url: str | None = None  # CDN/domínio público do bucket; vazio = URL assinada
     upload_url_ttl_seconds: int = 900
     max_upload_bytes: int = 10 * 1024 * 1024
-    max_photos_per_athlete_per_occurrence: int = 10
+    # Mural do treino: cada pessoa (atleta com check-in ou academia) posta até N fotos
+    max_photos_per_user_per_occurrence: int = 3
 
     # Redefinição de senha por código enviado por e-mail
     password_reset_ttl_minutes: int = 30
@@ -55,6 +56,11 @@ class Settings(BaseSettings):
     smtp_password: str | None = None
     smtp_starttls: bool = True
     mail_from: str = "CombatePoint <nao-responda@combatepoint.app>"
+
+    # Aviso de novos cadastros no Telegram (opcional; vazio = desligado)
+    telegram_bot_token: str | None = None
+    telegram_admin_chat_id: str | None = None
+    telegram_timeout_seconds: float = 5.0
 
     # Notificações
     expo_push_url: str = "https://exp.host/--/api/v2/push/send"

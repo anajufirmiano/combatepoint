@@ -5,10 +5,13 @@ import { Alert } from 'react-native';
 
 import { api, unwrap } from '@/api/client';
 
-export type MediaPurpose = 'avatar' | 'gym_logo' | 'gallery';
+export type MediaPurpose = 'avatar' | 'gym_logo' | 'gym_cover' | 'gallery';
 export type PickedImage = { uri: string; width: number; height: number };
 
-const MAX_SIDE: Record<MediaPurpose, number> = { avatar: 800, gym_logo: 800, gallery: 1920 };
+const MAX_SIDE: Record<MediaPurpose, number> = { avatar: 800, gym_logo: 800, gym_cover: 1600, gallery: 1920 };
+
+/** Recorte fixo no editor: quadrado para foto/logo, 16:9 para a capa. */
+const ASPECT: Partial<Record<MediaPurpose, [number, number]>> = { avatar: [1, 1], gym_logo: [1, 1], gym_cover: [16, 9] };
 
 /** Maior lado limitado mantendo a proporção. */
 export function fitWithin(width: number, height: number, max: number): { width: number; height: number } {
@@ -35,9 +38,11 @@ export function chooseSource(): Promise<'camera' | 'library' | null> {
 export async function pickImages(
   purpose: MediaPurpose,
   source: 'camera' | 'library',
-  multiple = false,
+  /** true = até 10 fotos; um número = até essa quantidade (ex.: o que resta da cota do mural) */
+  multiple: boolean | number = false,
 ): Promise<PickedImage[]> {
-  const square = purpose !== 'gallery';
+  const aspect = ASPECT[purpose];
+  const max = typeof multiple === 'number' ? Math.max(1, multiple) : multiple ? 10 : 1;
   const perm =
     source === 'camera'
       ? await ImagePicker.requestCameraPermissionsAsync()
@@ -49,17 +54,17 @@ export async function pickImages(
   const options: ImagePicker.ImagePickerOptions = {
     mediaTypes: ['images'],
     quality: 1,
-    allowsEditing: square,
-    aspect: square ? [1, 1] : undefined,
-    allowsMultipleSelection: multiple && !square,
-    selectionLimit: multiple ? 10 : 1,
+    allowsEditing: !!aspect,
+    aspect,
+    allowsMultipleSelection: max > 1 && !aspect,
+    selectionLimit: max,
   };
   const result =
     source === 'camera' ? await ImagePicker.launchCameraAsync(options) : await ImagePicker.launchImageLibraryAsync(options);
   if (result.canceled) return [];
 
   return Promise.all(
-    result.assets.map(async (a) => {
+    result.assets.slice(0, max).map(async (a) => {
       const size = fitWithin(a.width, a.height, MAX_SIDE[purpose]);
       const out = await manipulateAsync(a.uri, size.width !== a.width ? [{ resize: size }] : [], {
         compress: 0.8,

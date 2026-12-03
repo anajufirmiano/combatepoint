@@ -1,5 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
+import { CATALOG as mockCatalog } from '@/test-utils/catalog';
+
 import ForgotPassword from '@/app/(auth)/forgot-password';
 import Login from '@/app/(auth)/login';
 import Register from '@/app/(auth)/register';
@@ -20,13 +22,9 @@ jest.mock('@/api/client', () => ({
   errorMessage: (e: { detail?: string }) => e?.detail ?? 'Algo deu errado. Tente de novo.',
 }));
 
-const MODALITIES = [
-  { id: 1, slug: 'bjj', name: 'Jiu-Jitsu', category: 'grappling', ranks: [] },
-  { id: 5, slug: 'muay-thai', name: 'Muay Thai', category: 'striking', ranks: [] },
-];
 const LOOKUP = [{ id: 'g1', name: 'Leão BJJ', neighborhood: 'Manilha', city: 'Itaboraí', state: 'RJ' }];
 jest.mock('@/api/queries', () => ({
-  useModalities: () => ({ data: MODALITIES }),
+  useModalities: () => ({ data: mockCatalog }),
   useGymLookup: (q: string) => ({ data: q.trim().length >= 2 ? LOOKUP : [], isFetching: false }),
 }));
 const mockLocation = { location: { lat: -22.74, lng: -42.86 }, granted: true, ready: true };
@@ -56,7 +54,15 @@ beforeEach(() => {
 
 describe('validação dos formulários', () => {
   const access = { email: 'ana@example.com', password: 'senha-forte-123', confirm: 'senha-forte-123' };
-  const athlete = { ...access, role: 'athlete' as const, full_name: 'Ana Júlia' };
+  const athlete = {
+    ...access,
+    role: 'athlete' as const,
+    full_name: 'Ana Júlia',
+    birth: '20/05/1995',
+    sex: 'female' as const,
+    modality_id: 1,
+    graduation: { rank_id: 3, degree: 2 },
+  };
   const gym = {
     ...access,
     role: 'gym' as const,
@@ -78,6 +84,20 @@ describe('validação dos formulários', () => {
     expect(msgs).toContain('Informe seu nome completo');
     expect(msgs).toContain('As senhas não conferem');
     expect(registerSchema.safeParse({ ...athlete, password: 'curta', confirm: 'curta' }).success).toBe(false);
+  });
+
+  it('atleta exige nascimento válido, sexo, modalidade e graduação', () => {
+    const r = registerSchema.safeParse({
+      ...athlete,
+      birth: '31/02/2000',
+      sex: undefined,
+      modality_id: null,
+      graduation: { rank_id: null, degree: null },
+    });
+    const msgs = r.error!.issues.map((i) => i.message);
+    expect(msgs).toEqual(expect.arrayContaining(['Data inválida (DD/MM/AAAA)', 'Escolha o sexo', 'Escolha a modalidade']));
+    const noRank = registerSchema.safeParse({ ...athlete, graduation: { rank_id: null, degree: null } });
+    expect(noRank.error!.issues.map((i) => i.message)).toContain('Escolha a graduação');
   });
 
   it('academia exige nome da academia, endereço, UF e modalidade; não pede nome completo', () => {
@@ -109,6 +129,9 @@ describe('validação dos formulários', () => {
       password: 'senha-forte-123',
       role: 'athlete',
       full_name: 'Ana Júlia',
+      birth_date: '1995-05-20',
+      sex: 'female',
+      modality: { modality_id: 1, rank_id: 3, degree: 2 },
       home_gym_id: null,
       home_gym_name: 'Equipe X',
     });
@@ -142,10 +165,18 @@ describe('cadastro', () => {
     await fireEvent.changeText(screen.getByLabelText('Confirmar senha'), 'senha-forte-123');
   };
 
+  const fillAthlete = async (birth = '20051995', modality = 'Jiu-Jitsu', rank = 'Roxa') => {
+    await fireEvent.changeText(screen.getByLabelText('Nome completo'), 'Ana Júlia');
+    await fireEvent.changeText(screen.getByLabelText('Data de nascimento'), birth);
+    await fireEvent.press(screen.getByRole('button', { name: 'Feminino' }));
+    await fireEvent.press(screen.getByRole('button', { name: modality }));
+    await fireEvent.press(screen.getByRole('button', { name: rank }));
+  };
+
   it('atleta escolhe a academia que frequenta e já entra', async () => {
     mockPost.mockResolvedValue({ data: AUTH });
     await render(<Register />);
-    await fireEvent.changeText(screen.getByLabelText('Nome completo'), 'Ana Júlia');
+    await fillAthlete();
     const gymField = screen.getByLabelText('Academia que frequenta (opcional)');
     await fireEvent(gymField, 'focus');
     await fireEvent.changeText(gymField, 'leao');
@@ -158,12 +189,71 @@ describe('cadastro', () => {
       body: {
         role: 'athlete',
         full_name: 'Ana Júlia',
+        birth_date: '1995-05-20',
+        sex: 'female',
+        modality: { modality_id: 1, rank_id: 3, degree: null },
         email: 'ana@example.com',
         password: 'senha-forte-123',
         home_gym_id: 'g1',
         home_gym_name: null,
       },
     });
+  });
+
+  it('campos do atleta seguem a ordem pedida', async () => {
+    await render(<Register />);
+    const labels = ['Nome completo', 'Data de nascimento', 'Sexo', 'Modalidade', 'Academia que frequenta (opcional)', 'E-mail', 'Senha', 'Confirmar senha'];
+    const tree = JSON.stringify(screen.toJSON());
+    const positions = labels.map((l) => tree.indexOf(`"${l}"`));
+    expect(positions.every((p) => p >= 0)).toBe(true);
+    expect([...positions].sort((a, b) => a - b)).toEqual(positions);
+    // só as 6 modalidades do atleta, nesta ordem
+    const mods = ['Jiu-Jitsu', 'Luta Livre Esportiva', 'Judô', 'Muay Thai', 'Taekwondo', 'Boxe'];
+    const modPos = mods.map((m) => tree.indexOf(`"${m}"`));
+    expect([...modPos].sort((a, b) => a - b)).toEqual(modPos);
+    expect(screen.queryByRole('button', { name: 'Wrestling' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'MMA' })).toBeNull();
+  });
+
+  it('faixa muda com a idade e a modalidade (Jiu-Jitsu infantil, adulto com graus, Muay Thai e Boxe)', async () => {
+    await render(<Register />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Jiu-Jitsu' }));
+    expect(screen.getByText('Informe a data de nascimento para ver as opções.')).toBeTruthy();
+
+    await fireEvent.changeText(screen.getByLabelText('Data de nascimento'), '10012016');
+    expect(screen.getByText('10 anos')).toBeTruthy();
+    expect(screen.getByText('Infantil / Infanto-Juvenil (até 15 anos)')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Cinza' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Azul' })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Verde' }));
+    expect(screen.queryByLabelText('Graus ou tarjas')).toBeNull();
+
+    // virou adulto: a verde deixa de valer, aparecem marrom/preta e os graus
+    await fireEvent.changeText(screen.getByLabelText('Data de nascimento'), '20051995');
+    expect(screen.getByText('Adulto (18 anos ou mais)')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Verde' })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Preta' }));
+    expect(screen.getByLabelText('Graus ou tarjas')).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Muay Thai' }));
+    expect(screen.getByText('Prajied / Kruang')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Vermelha ponta Azul Claro' })).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Boxe' }));
+    expect(screen.getByText('Tempo de prática / Nível')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Competidor' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Branca' })).toBeNull();
+  });
+
+  it('atleta adulto envia faixa com graus', async () => {
+    mockPost.mockResolvedValue({ data: AUTH });
+    await render(<Register />);
+    await fillAthlete('20051995', 'Jiu-Jitsu', 'Marrom');
+    await fireEvent.press(screen.getByRole('button', { name: '3' }));
+    await fillAccess();
+    await fireEvent.press(screen.getByRole('button', { name: 'Criar conta' }));
+    await waitFor(() => expect(mockSignIn).toHaveBeenCalled());
+    expect(mockPost.mock.calls[0][1].body).toMatchObject({ modality: { modality_id: 1, rank_id: 4, degree: 3 }, sex: 'female' });
   });
 
   it('academia troca "Nome completo" por "Nome da Academia" e envia endereço, modalidades e Instagram', async () => {
@@ -179,6 +269,14 @@ describe('cadastro', () => {
     await fireEvent.changeText(screen.getByLabelText('UF'), 'rj');
     await fireEvent.press(screen.getByRole('button', { name: 'Jiu-Jitsu' }));
     await fireEvent.changeText(screen.getByLabelText('Instagram da academia'), '@leao.bjj');
+    await fireEvent.changeText(screen.getByLabelText('Professor(a) responsável'), 'Prof. Léo');
+    await fireEvent.changeText(screen.getByLabelText('WhatsApp de contato (opcional)'), '21 99999-0000');
+    expect(screen.queryByRole('button', { name: 'Kimono' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'No-Gi' })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Com taxa de visitante' }));
+    await fireEvent.changeText(screen.getByLabelText('Valor da taxa (opcional)'), 'R$ 25,00');
+    await fireEvent.press(screen.getByRole('button', { name: 'Paga antes (Pix direto)' }));
+    await fireEvent.changeText(screen.getByLabelText('Chave Pix da academia (opcional)'), ' pix@leao.com ');
     await fillAccess();
     await fireEvent.press(screen.getByRole('button', { name: 'Criar conta' }));
     await waitFor(() => expect(mockSignIn).toHaveBeenCalled());
@@ -197,6 +295,12 @@ describe('cadastro', () => {
           location: { lat: -22.74, lng: -42.86 },
           modality_ids: [1],
           instagram: 'leao.bjj',
+          whatsapp: '21 99999-0000',
+          head_instructor: 'Prof. Léo',
+          visitor_fee: 'paid',
+          visitor_fee_cents: 2500,
+          visitor_fee_payment: 'pix_before',
+          pix_key: 'pix@leao.com',
         },
       },
     });
@@ -215,7 +319,7 @@ describe('cadastro', () => {
   it('mostra o erro de e-mail já cadastrado', async () => {
     mockPost.mockResolvedValue({ data: undefined, error: { detail: 'E-mail já cadastrado' } });
     await render(<Register />);
-    await fireEvent.changeText(screen.getByLabelText('Nome completo'), 'Ana Júlia');
+    await fillAthlete();
     await fillAccess();
     await fireEvent.press(screen.getByRole('button', { name: 'Criar conta' }));
     expect(await screen.findByText('E-mail já cadastrado')).toBeTruthy();
@@ -224,7 +328,7 @@ describe('cadastro', () => {
 
   it('não envia se as senhas não conferem', async () => {
     await render(<Register />);
-    await fireEvent.changeText(screen.getByLabelText('Nome completo'), 'Ana Júlia');
+    await fillAthlete();
     await fillAccess();
     await fireEvent.changeText(screen.getByLabelText('Confirmar senha'), 'diferente-123');
     await fireEvent.press(screen.getByRole('button', { name: 'Criar conta' }));

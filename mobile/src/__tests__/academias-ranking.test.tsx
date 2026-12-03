@@ -105,11 +105,17 @@ jest.mock('@/api/queries', () => ({
     mockDirectory(q, enabled);
     return result(GYMS);
   },
-  useAthleteRanking: (period: string, enabled: boolean) => {
-    mockAthleteRanking(period, enabled);
+  useAthleteRanking: (period: string, enabled: boolean, month?: string) => {
+    mockAthleteRanking(period, enabled, month);
     return result(athleteRanking);
   },
   useUnreadCount: () => ({ data: 0 }),
+  useModalities: () => ({
+    data: [
+      { id: 1, slug: 'bjj', name: 'Jiu-Jitsu', category: 'grappling', ranks: [] },
+      { id: 5, slug: 'muay-thai', name: 'Muay Thai', category: 'striking', ranks: [] },
+    ],
+  }),
   useAthleteProfile: () => result(null),
   useMyGyms: () => result([]),
   useOccurrenceSearch: () => result([]),
@@ -117,8 +123,8 @@ jest.mock('@/api/queries', () => ({
     mockAttendances(scope);
     return result([]);
   },
-  useGymRanking: (period: string, enabled: boolean) => {
-    mockGymRanking(period, enabled);
+  useGymRanking: (period: string, enabled: boolean, month?: string) => {
+    mockGymRanking(period, enabled, month);
     return result(gymRanking);
   },
 }));
@@ -151,13 +157,33 @@ describe('aba Academias', () => {
     await fireEvent.changeText(screen.getByLabelText('Buscar academias'), 'Itaboraí');
     await jest.advanceTimersByTimeAsync(350);
     expect(mockDirectory).toHaveBeenLastCalledWith(expect.objectContaining({ q: 'Itaboraí' }), true);
-    await fireEvent.press(screen.getByRole('button', { name: 'A–Z' }));
+    await fireEvent.press(screen.getByRole('tab', { name: 'A–Z' }));
     const byName = mockDirectory.mock.lastCall![0];
     expect(byName.sort).toBe('name');
     expect(byName.lat).toBeUndefined();
     await fireEvent.press(screen.getByRole('button', { name: 'Favoritas' }));
     expect(mockDirectory).toHaveBeenLastCalledWith(expect.objectContaining({ favorites: true }), true);
     jest.useRealTimers();
+  });
+
+  it('filtros são independentes da ordenação', async () => {
+    await render(<Academias />);
+    // Favoritas sozinha mantém a ordem por distância
+    await fireEvent.press(screen.getByRole('button', { name: 'Favoritas' }));
+    expect(mockDirectory.mock.lastCall![0]).toMatchObject({ favorites: true, sort: 'distance', lat: -22.9 });
+    // trocar a ordem não desliga o filtro
+    await fireEvent.press(screen.getByRole('tab', { name: 'A–Z' }));
+    expect(mockDirectory.mock.lastCall![0]).toMatchObject({ favorites: true, sort: 'name' });
+    await fireEvent.press(screen.getByRole('button', { name: 'Open Mat Hoje' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Jiu-Jitsu' }));
+    expect(mockDirectory.mock.lastCall![0]).toMatchObject({ favorites: true, open_today: true, modality_id: 1 });
+    // "Todas" limpa os filtros e mantém a ordem escolhida
+    await fireEvent.press(screen.getByRole('button', { name: 'Todas' }));
+    const last = mockDirectory.mock.lastCall![0];
+    expect(last).toMatchObject({ sort: 'name' });
+    expect(last.favorites).toBeUndefined();
+    expect(last.open_today).toBeUndefined();
+    expect(last.modality_id).toBeUndefined();
   });
 
   it('academia não vê o filtro de favoritas', async () => {
@@ -170,7 +196,7 @@ describe('aba Academias', () => {
 describe('aba Ranking', () => {
   it('lista atletas com posição, academia de origem, treinos e a minha posição', async () => {
     await render(<Ranking />);
-    expect(mockAthleteRanking).toHaveBeenLastCalledWith('month', true);
+    expect(mockAthleteRanking).toHaveBeenLastCalledWith('month', true, expect.stringMatching(/^\d{4}-\d{2}$/));
     expect(screen.getByLabelText('Sua posição: 2º, 30 pontos')).toBeTruthy();
     const bia = screen.getByTestId('rank-a1');
     expect(within(bia).getByText('Bia Souza')).toBeTruthy();
@@ -183,10 +209,35 @@ describe('aba Ranking', () => {
     await render(<Ranking />);
     await fireEvent.press(screen.getByRole('tab', { name: 'Academias' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Geral' }));
-    expect(mockGymRanking).toHaveBeenLastCalledWith('all', true);
+    expect(mockGymRanking.mock.lastCall!.slice(0, 2)).toEqual(['all', true]);
+    // no geral não há navegação de meses
+    expect(screen.queryByRole('button', { name: 'Mês anterior' })).toBeNull();
     const leao = screen.getByTestId('rank-g1');
     expect(within(leao).getByText('3 open mats · 12 check-ins')).toBeTruthy();
     expect(screen.getByText(/20 pts por open mat realizado/)).toBeTruthy();
+  });
+});
+
+describe('ranking por mês', () => {
+  beforeEach(() => {
+    jest.useFakeTimers({ now: new Date('2026-12-03T15:00:00-03:00') });
+  });
+  afterEach(() => jest.useRealTimers());
+
+  it('volta aos meses anteriores e não passa do mês atual', async () => {
+    await render(<Ranking />);
+    expect(screen.getByText('Dezembro / 2026')).toBeTruthy();
+    const next = screen.getByRole('button', { name: 'Próximo mês' });
+    expect(next).toBeDisabled();
+    await fireEvent.press(screen.getByRole('button', { name: 'Mês anterior' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Mês anterior' }));
+    expect(screen.getByText('Outubro / 2026')).toBeTruthy();
+    expect(mockAthleteRanking).toHaveBeenLastCalledWith('month', true, '2026-10');
+    await fireEvent.press(screen.getByRole('button', { name: 'Próximo mês' }));
+    expect(mockAthleteRanking).toHaveBeenLastCalledWith('month', true, '2026-11');
+    // o mês escolhido vale também para as academias
+    await fireEvent.press(screen.getByRole('tab', { name: 'Academias' }));
+    expect(mockGymRanking).toHaveBeenLastCalledWith('month', true, '2026-11');
   });
 });
 
