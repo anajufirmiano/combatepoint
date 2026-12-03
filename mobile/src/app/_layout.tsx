@@ -10,8 +10,9 @@ import { useFonts } from 'expo-font';
 import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 
+import { AnimatedSplash } from '@/components/animated-splash';
 import { PushBridge } from '@/components/push-bridge';
 import { colors, fonts } from '@/lib/theme';
 import { useSession } from '@/stores/session';
@@ -55,9 +56,9 @@ export default function RootLayout() {
     bootstrap();
   }, [bootstrap]);
 
-  useEffect(() => {
-    if (status !== 'loading' && fontsReady) SplashScreen.hideAsync();
-  }, [status, fontsReady]);
+  // A splash nativa fica até a sessão e as fontes estarem prontas. Aí a abertura
+  // animada (idêntica no primeiro quadro) assume, esconde a nativa e esmaece.
+  const [splashDone, setSplashDone] = useState(false);
 
   if (status === 'loading' || !fontsReady) return null;
 
@@ -112,6 +113,9 @@ export default function RootLayout() {
             />
           </Stack.Protected>
         </Stack>
+        {splashDone ? null : (
+          <AnimatedSplash onReady={() => SplashScreen.hideAsync()} onFinish={() => setSplashDone(true)} />
+        )}
       </ThemeProvider>
     </QueryClientProvider>
   );

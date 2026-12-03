@@ -1,0 +1,9 @@
+# HTTPS automático (Let's Encrypt) para a API. O DNS de API_DOMAIN precisa
+# apontar para o IP da VPS antes de subir.
+{$API_DOMAIN} {
+	encode gzip
+	request_body {
+		max_size 12MB
+	}
+	reverse_proxy api:8000
+}

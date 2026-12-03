@@ -57,11 +57,6 @@ class Settings(BaseSettings):
     smtp_starttls: bool = True
     mail_from: str = "CombatePoint <nao-responda@combatepoint.app>"
 
-    # Aviso de novos cadastros no Telegram (opcional; vazio = desligado)
-    telegram_bot_token: str | None = None
-    telegram_admin_chat_id: str | None = None
-    telegram_timeout_seconds: float = 5.0
-
     # Notificações
     expo_push_url: str = "https://exp.host/--/api/v2/push/send"
     expo_access_token: str | None = None

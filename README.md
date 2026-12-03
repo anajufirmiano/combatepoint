@@ -47,6 +47,27 @@ uv run pytest            # usa TEST_DATABASE_URL, padrão: localhost:5432/combat
 uv run ruff check . && uv run ruff format --check .
 ```
 
+## Produção (VPS)
+
+Arquivos: `docker-compose.prod.yml`, `backend/.env.prod.example` e `deploy/Caddyfile`.
+
+```bash
+cp backend/.env.prod.example backend/.env.prod   # preencha senha do banco, JWT, SMTP e domínio
+docker compose --env-file backend/.env.prod -f docker-compose.prod.yml up -d --build
+```
+
+- Só o Caddy publica portas (80 e 443) e emite o HTTPS do `API_DOMAIN` sozinho. O DNS do domínio precisa apontar para a VPS antes.
+- O Postgres/PostGIS e a API não publicam portas: o banco não é acessível de fora.
+- Volumes persistentes: `pgdata` (banco) e `uploads` (fotos, com `STORAGE_BACKEND=local`). Inclua os dois no backup.
+- A API roda as migrações (`alembic upgrade head`) a cada subida.
+- `PASSWORD_RESET_DEBUG=false` sempre em produção; o código de redefinição vai só por e-mail (SMTP).
+
+Backup rápido do banco:
+
+```bash
+docker compose -f docker-compose.prod.yml exec db pg_dump -U combatepoint combatepoint > backup.sql
+```
+
 ## Rodando o app
 
 Veja [mobile/README.md](mobile/README.md). Resumo: suba o backend, depois

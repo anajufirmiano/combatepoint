@@ -1,0 +1,77 @@
+# Produção (VPS). Uso:
+#   cp backend/.env.prod.example backend/.env.prod   # preencha os valores
+#   docker compose --env-file backend/.env.prod -f docker-compose.prod.yml up -d --build
+#
+# Só o Caddy (80/443) fica exposto. O Postgres e a API não publicam portas:
+# conversam pela rede interna do Docker.
+
+name: combatepoint
+
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-combatepoint}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD em backend/.env.prod}
+      POSTGRES_DB: ${POSTGRES_DB:-combatepoint}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [interna]
+    # Sem "ports": o banco não é acessível de fora da VPS.
+
+  api:
+    build: ./backend
+    restart: unless-stopped
+    env_file: ./backend/.env.prod
+    environment:
+      ENVIRONMENT: production
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-combatepoint}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-combatepoint}
+      STORAGE_BACKEND: ${STORAGE_BACKEND:-local}
+      LOCAL_STORAGE_DIR: /app/var/uploads
+    # Um processo só: o agendador (ENABLE_SCHEDULER) não pode rodar duplicado.
+    command: >
+      sh -c "alembic upgrade head &&
+             uvicorn app.main:app --host 0.0.0.0 --port 8000
+             --proxy-headers --forwarded-allow-ips='*'"
+    volumes:
+      - uploads:/app/var/uploads
+    depends_on:
+      db: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    networks: [interna]
+
+  caddy:
+    image: caddy:2.8-alpine
+    restart: unless-stopped
+    environment:
+      API_DOMAIN: ${API_DOMAIN:?defina API_DOMAIN em backend/.env.prod}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [api]
+    networks: [interna]
+
+networks:
+  interna:
+
+volumes:
+  pgdata:    # dados do Postgres/PostGIS
+  uploads:   # fotos (avatares, capas, mural) quando STORAGE_BACKEND=local
+  caddy_data:
+  caddy_config:

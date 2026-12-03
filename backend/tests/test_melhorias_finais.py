@@ -1,9 +1,4 @@
-import httpx
-import pytest
-
 from app.core.config import settings
-from app.models.enums import UserRole
-from app.services import telegram
 from tests.conftest import PROFILE, auth, create_gym, register, signup_gym, upload_image
 from tests.test_media import _checked_in_athlete
 
@@ -105,57 +100,3 @@ async def test_verified_badge_comes_from_database(client, gym_owner, athlete, db
     )
     assert r.status_code == 200
     assert r.json()["is_verified"] is True
-
-
-# --- Telegram -----------------------------------------------------------------------
-
-
-@pytest.fixture
-def telegram_env(monkeypatch):
-    monkeypatch.setattr(settings, "telegram_bot_token", "123:abc")
-    monkeypatch.setattr(settings, "telegram_admin_chat_id", "999")
-    sent: list[dict] = []
-
-    async def fake_post(url, payload):
-        sent.append({"url": url, "json": payload})
-
-    monkeypatch.setattr(telegram, "_post", fake_post)
-    return sent
-
-
-async def test_telegram_is_silent_without_env(client, monkeypatch):
-    calls = []
-
-    async def boom(url, payload):
-        calls.append(1)
-        raise AssertionError("não deveria chamar o Telegram")
-
-    monkeypatch.setattr(telegram, "_post", boom)
-    assert not telegram.enabled()
-    assert await telegram.notify_signup(UserRole.ATHLETE, "Ana") is False
-    await register(client, "quieto@example.com", "athlete")
-    assert calls == []
-
-
-async def test_telegram_notifies_new_signups(client, telegram_env):
-    await register(client, "novo@example.com", "athlete", full_name="Ana <Júlia>")
-    await register(client, "academia-nova@example.com", "gym", gym=signup_gym("Leão BJJ"))
-    assert len(telegram_env) == 2
-    athlete_msg, gym_msg = (m["json"] for m in telegram_env)
-    assert telegram_env[0]["url"] == "https://api.telegram.org/bot123:abc/sendMessage"
-    assert athlete_msg["chat_id"] == "999"
-    assert "Novo atleta" in athlete_msg["text"] and "Ana &lt;Júlia&gt;" in athlete_msg["text"]
-    assert "Nova academia" in gym_msg["text"] and "Leão BJJ" in gym_msg["text"]
-    assert "Manaus - AM" in gym_msg["text"]
-
-
-async def test_telegram_failure_does_not_break_signup(client, monkeypatch):
-    monkeypatch.setattr(settings, "telegram_bot_token", "123:abc")
-    monkeypatch.setattr(settings, "telegram_admin_chat_id", "999")
-
-    async def down(url, payload):
-        raise httpx.ConnectError("sem rede")
-
-    monkeypatch.setattr(telegram, "_post", down)
-    assert await telegram.notify_signup(UserRole.GYM, "Leão") is False
-    await register(client, "resiliente@example.com", "athlete")

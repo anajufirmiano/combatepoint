@@ -1,4 +1,4 @@
-from fastapi import APIRouter, BackgroundTasks, status
+from fastapi import APIRouter, status
 
 from app.core.deps import DB
 from app.schemas.auth import (
@@ -11,20 +11,14 @@ from app.schemas.auth import (
     ResetPasswordIn,
     TokenPair,
 )
-from app.services import auth, telegram
+from app.services import auth
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
 @router.post("/register", response_model=AuthOut, status_code=status.HTTP_201_CREATED)
-async def register(data: RegisterIn, db: DB, background: BackgroundTasks):
-    out = await auth.register(db, data)
-    if telegram.enabled():
-        # Depois da resposta: o cadastro não espera o Telegram
-        city = data.gym.city if data.gym else None
-        state = data.gym.state.upper() if data.gym else None
-        background.add_task(telegram.notify_signup, data.role, data.full_name, city, state)
-    return out
+async def register(data: RegisterIn, db: DB):
+    return await auth.register(db, data)
 
 
 @router.post("/login", response_model=AuthOut)
