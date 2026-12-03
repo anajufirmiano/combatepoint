@@ -61,7 +61,6 @@ docker compose --env-file backend/.env.prod -f docker-compose.prod.yml up -d --b
 - Volumes persistentes: `pgdata` (banco) e `uploads` (fotos, com `STORAGE_BACKEND=local`). Inclua os dois no backup.
 - A API roda as migrações (`alembic upgrade head`) a cada subida.
 - `PASSWORD_RESET_DEBUG=false` sempre em produção; o código de redefinição vai só por e-mail (SMTP).
-- Telegram é opcional: com `TELEGRAM_BOT_TOKEN` e `TELEGRAM_ADMIN_CHAT_ID` vazios, o aviso fica desligado.
 
 Backup rápido do banco:
 
