@@ -152,7 +152,7 @@ docker compose --env-file backend/.env.prod -f docker-compose.prod.yml up -d --b
 - A API roda as migrações (`alembic upgrade head`) a cada subida.
 - Volumes persistentes: `pgdata` (banco) e `uploads` (fotos). Inclua os dois no backup.
 - `PASSWORD_RESET_DEBUG=false` sempre em produção; os códigos de redefinição de senha e de confirmação do e-mail vão só por e-mail.
-- `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_STARTTLS` e `MAIL_FROM` preenchidos: sem SMTP ninguém confirma o e-mail do cadastro e a conta nova não entra.
+- E-mail configurado: `EMAIL_WEBHOOK_URL` + `EMAIL_WEBHOOK_SECRET` (webhook HTTPS do Google Apps Script, modelo em `deploy/email-webhook.gs`, para VPS que bloqueia a porta 587) ou, sem webhook, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_STARTTLS` e `MAIL_FROM`. Sem e-mail ninguém confirma o cadastro e a conta nova não entra.
 
 Backup do banco (guarde fora do repositório; `*.sql` está no `.gitignore`):
 

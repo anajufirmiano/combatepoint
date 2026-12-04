@@ -58,7 +58,12 @@ class Settings(BaseSettings):
     email_verification_max_attempts: int = 5
     email_verification_resend_seconds: int = 60
 
-    # E-mail (SMTP). Sem SMTP_HOST, o e-mail é escrito no log da API.
+    # E-mail por webhook HTTPS (porta 443), por exemplo Google Apps Script. Tem
+    # prioridade sobre o SMTP: use quando a VPS bloqueia a porta 587.
+    email_webhook_url: str | None = None
+    email_webhook_secret: str | None = None
+
+    # E-mail (SMTP). Sem webhook nem SMTP_HOST, o e-mail é escrito no log (fora de produção).
     smtp_host: str | None = None
     smtp_port: int = 587
     smtp_user: str | None = None

@@ -1,10 +1,11 @@
 import hashlib
 import hmac
+import logging
 import secrets
 from datetime import UTC, datetime, timedelta
 
 from fastapi import HTTPException, status
-from sqlalchemy import exists, select, update
+from sqlalchemy import delete, exists, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
@@ -43,7 +44,9 @@ from app.schemas.auth import (
     is_minor,
 )
 from app.services import athletes, grading, gyms
-from app.services.mailer import send_email
+from app.services.mailer import send_email, text_to_html
+
+log = logging.getLogger("combatspot.auth")
 
 _DUMMY_HASH = hash_password("combatepoint-senha-inexistente")
 
@@ -167,13 +170,10 @@ async def register(db: AsyncSession, data: RegisterIn) -> RegisterOut:
         )
     await db.commit()
     # A sessão só sai depois de confirmar o e-mail com o código
-    code = await _send_verification_code(db, user)
-    return RegisterOut(
-        detail=f"Enviamos um código de 6 dígitos para {user.email}. Digite-o para ativar a conta.",
-        email=user.email,
-        resend_in_seconds=settings.email_verification_resend_seconds,
-        user=await user_out(db, user),
-        debug_code=code if settings.password_reset_debug else None,
+    return await _start_verification(
+        db,
+        user,
+        f"Enviamos um código de 6 dígitos para {user.email}. Digite-o para ativar a conta.",
     )
 
 
@@ -250,6 +250,20 @@ def _code_hash(user_id, code: str) -> str:
     return hmac.new(key, f"{user_id}:{code}".encode(), hashlib.sha256).hexdigest()
 
 
+def _code_email(name: str | None, intro: str, code: str, minutes: int, footer: str):
+    """Texto e HTML do e-mail com o código de 6 dígitos em destaque."""
+    first = name.split()[0] if name else ""
+    hello = f"Olá{', ' + first if first else ''}!"
+    text = f"{hello}\n\n{intro} {code}. Ele vale por {minutes} minutos.\n\n{footer}"
+    html_body = text_to_html(f"{hello}\n\n{intro}").replace(
+        "</div>",
+        '<p style="font-size:30px;font-weight:bold;letter-spacing:6px;margin:16px 0">'
+        f"{code}</p><p>Ele vale por {minutes} minutos.</p>"
+        f'<p style="color:#5F6F72">{footer}</p></div>',
+    )
+    return text, html_body
+
+
 async def forgot_password(db: AsyncSession, data: ForgotPasswordIn) -> ForgotPasswordOut:
     """Gera um código de 6 dígitos e manda por e-mail. Responde igual exista ou não a conta."""
     out = ForgotPasswordOut(detail=FORGOT_DETAIL)
@@ -283,13 +297,24 @@ async def forgot_password(db: AsyncSession, data: ForgotPasswordIn) -> ForgotPas
         )
     )
     await db.commit()
-    await send_email(
-        user.email,
-        "Seu código para redefinir a senha do CombatePoint",
-        f"Olá{', ' + user.full_name.split()[0] if user.full_name else ''}!\n\n"
-        f"Seu código é {code}. Ele vale por {settings.password_reset_ttl_minutes} minutos.\n\n"
+    text, html_body = _code_email(
+        user.full_name,
+        "Seu código para redefinir a senha é",
+        code,
+        settings.password_reset_ttl_minutes,
         "Se não foi você que pediu, ignore este e-mail: sua senha continua a mesma.",
     )
+    sent = await send_email(
+        user.email, "Seu código para redefinir a senha do CombatePoint", text, html_body
+    )
+    if not sent:
+        # Sem e-mail, o código não vale e não conta para a espera de 1 minuto
+        await db.execute(
+            delete(PasswordResetCode).where(
+                PasswordResetCode.user_id == user.id, PasswordResetCode.used_at.is_(None)
+            )
+        )
+        await db.commit()
     if settings.password_reset_debug:
         out.debug_code = code
     return out
@@ -355,8 +380,12 @@ def _cooldown_left(last: EmailVerificationCode | None, now: datetime) -> int:
     return max(0, int(settings.email_verification_resend_seconds - elapsed + 0.999))
 
 
-async def _send_verification_code(db: AsyncSession, user: User) -> str:
-    """Gera um código novo (invalida os anteriores), grava só o HMAC e manda por e-mail."""
+async def _send_verification_code(db: AsyncSession, user: User) -> tuple[str, bool]:
+    """Gera um código novo (invalida os anteriores), grava só o HMAC e manda por e-mail.
+
+    Devolve o código e se o e-mail saiu. Se não saiu, o código é descartado para a
+    pessoa poder pedir outro na hora (sem esperar 1 minuto).
+    """
     now = datetime.now(UTC)
     await db.execute(
         update(EmailVerificationCode)
@@ -364,24 +393,51 @@ async def _send_verification_code(db: AsyncSession, user: User) -> str:
         .values(used_at=now)
     )
     code = f"{secrets.randbelow(1_000_000):06d}"
-    db.add(
-        EmailVerificationCode(
-            user_id=user.id,
-            code_hash=_code_hash(user.id, code),
-            expires_at=now + timedelta(minutes=settings.email_verification_ttl_minutes),
-        )
+    row = EmailVerificationCode(
+        user_id=user.id,
+        code_hash=_code_hash(user.id, code),
+        expires_at=now + timedelta(minutes=settings.email_verification_ttl_minutes),
     )
+    db.add(row)
     await db.commit()
-    first_name = user.full_name.split()[0] if user.full_name else ""
-    await send_email(
-        user.email,
-        "Seu código para confirmar o e-mail no CombatePoint",
-        f"Olá{', ' + first_name if first_name else ''}!\n\n"
-        f"Seu código de confirmação é {code}. "
-        f"Ele vale por {settings.email_verification_ttl_minutes} minutos.\n\n"
+    text, html_body = _code_email(
+        user.full_name,
+        "Seu código de confirmação do CombatePoint é",
+        code,
+        settings.email_verification_ttl_minutes,
         "Se você não criou uma conta no CombatePoint, ignore este e-mail.",
     )
-    return code
+    sent = await send_email(
+        user.email, "Seu código para confirmar o e-mail no CombatePoint", text, html_body
+    )
+    if not sent:
+        await db.execute(delete(EmailVerificationCode).where(EmailVerificationCode.id == row.id))
+        await db.commit()
+    return code, sent
+
+
+async def _start_verification(db: AsyncSession, user: User, detail: str) -> RegisterOut:
+    """Manda o código e monta a resposta do cadastro. Falha no e-mail não vira erro 500:
+    a conta já existe, então o app abre a tela do código e a pessoa toca em Reenviar."""
+    code: str | None = None
+    sent = False
+    try:
+        code, sent = await _send_verification_code(db, user)
+    except Exception:  # noqa: BLE001
+        log.exception("Falha ao gerar/enviar o código de confirmação")
+        await db.rollback()
+    if not sent:
+        detail = (
+            "Sua conta foi criada, mas não conseguimos enviar o código agora. "
+            "Toque em Reenviar código."
+        )
+    return RegisterOut(
+        detail=detail,
+        email=user.email,
+        resend_in_seconds=settings.email_verification_resend_seconds if sent else 0,
+        user=await user_out(db, user),
+        debug_code=code if sent and settings.password_reset_debug else None,
+    )
 
 
 async def resend_verification(
@@ -400,7 +456,12 @@ async def resend_verification(
             f"Aguarde {left} s para pedir outro código.",
             headers={"Retry-After": str(left)},
         )
-    code = await _send_verification_code(db, user)
+    code, sent = await _send_verification_code(db, user)
+    if not sent:
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "Não conseguimos enviar o e-mail agora. Tente de novo em instantes.",
+        )
     if settings.password_reset_debug:
         out.debug_code = code
     return out
@@ -452,11 +513,6 @@ async def change_email(db: AsyncSession, data: ChangeEmailIn) -> RegisterOut:
             raise HTTPException(status.HTTP_409_CONFLICT, "E-mail já cadastrado")
         user.email = data.new_email
         await db.commit()
-    code = await _send_verification_code(db, user)
-    return RegisterOut(
-        detail=f"Enviamos um código de 6 dígitos para {user.email}.",
-        email=user.email,
-        resend_in_seconds=settings.email_verification_resend_seconds,
-        user=await user_out(db, user),
-        debug_code=code if settings.password_reset_debug else None,
+    return await _start_verification(
+        db, user, f"Enviamos um código de 6 dígitos para {user.email}."
     )

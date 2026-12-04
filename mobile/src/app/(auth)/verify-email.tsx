@@ -21,6 +21,11 @@ import { useSession } from '@/stores/session';
 
 const RESEND_SECONDS = 60;
 
+function waitSeconds(wait?: string): number {
+  const n = Number(wait);
+  return wait != null && Number.isFinite(n) && n >= 0 ? n : RESEND_SECONDS;
+}
+
 /** Contagem regressiva baseada no relógio (não atrasa se o app ficar em segundo plano). */
 function useCountdown(initial: number) {
   const [deadline, setDeadline] = useState(() => Date.now() + initial * 1000);
@@ -47,10 +52,13 @@ export default function VerifyEmail() {
   const [email, setEmail] = useState(params.email ?? pending.email ?? '');
   const [devCode, setDevCode] = useState(params.devCode);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  // wait=0: a conta foi criada, mas o e-mail não saiu; o reenvio fica liberado na hora
+  const [notice, setNotice] = useState<string | null>(
+    params.wait === '0' ? 'Não conseguimos enviar o código agora. Toque em Reenviar código.' : null,
+  );
   const [editing, setEditing] = useState(false);
   const [resending, setResending] = useState(false);
-  const { left, restart } = useCountdown(params.send ? 0 : Number(params.wait) || RESEND_SECONDS);
+  const { left, restart } = useCountdown(params.send ? 0 : waitSeconds(params.wait));
 
   const { control, handleSubmit, formState, reset } = useForm<VerifyEmailValues>({
     resolver: zodResolver(verifyEmailSchema),
@@ -90,7 +98,7 @@ export default function VerifyEmail() {
       }
       if (!data) throw apiError;
       setDevCode(data.debug_code ?? undefined);
-      restart(data.resend_in_seconds || RESEND_SECONDS);
+      restart(data.resend_in_seconds ?? RESEND_SECONDS);
       setNotice('Enviamos um código novo. Confira também a caixa de spam.');
     } catch (e) {
       setError(errorMessage(e));
@@ -123,10 +131,14 @@ export default function VerifyEmail() {
       pending.set(data.email, pending.password);
       setEmail(data.email);
       setDevCode(data.debug_code ?? undefined);
-      restart(data.resend_in_seconds || RESEND_SECONDS);
+      restart(data.resend_in_seconds ?? RESEND_SECONDS);
       reset({ code: '' });
       setEditing(false);
-      setNotice('E-mail corrigido. Enviamos um código novo para ele.');
+      setNotice(
+        data.resend_in_seconds === 0
+          ? 'E-mail corrigido, mas não conseguimos enviar o código agora. Toque em Reenviar código.'
+          : 'E-mail corrigido. Enviamos um código novo para ele.',
+      );
     } catch (e) {
       setError(errorMessage(e));
     }

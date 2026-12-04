@@ -208,6 +208,8 @@ async def test_code_goes_to_log_only_without_smtp_outside_production(client, cap
     with caplog.at_level(logging.WARNING, logger="combatspot.mail"):
         r = await client.post(REGISTER, json=athlete_body("prod@example.com"))
     assert r.status_code == 201 and r.json()["debug_code"] is None
+    # sem e-mail em produção: a conta existe e o app libera "Reenviar código" na hora
+    assert r.json()["resend_in_seconds"] == 0
     assert "NÃO enviado" in caplog.text
     assert "código de confirmação é" not in caplog.text
 

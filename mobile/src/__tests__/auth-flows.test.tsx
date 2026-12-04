@@ -316,6 +316,14 @@ describe('confirmação de e-mail', () => {
     expect(usePendingVerification.getState().email).toBe('ana@example.com');
   });
 
+  it('e-mail não saiu no cadastro: avisa e libera o reenvio na hora', async () => {
+    mockParams = { email: 'ana@example.com', wait: '0' };
+    await render(<VerifyEmail />);
+    expect(screen.getByText('Não conseguimos enviar o código agora. Toque em Reenviar código.')).toBeTruthy();
+    const button = screen.getByRole('button', { name: 'Reenviar código' });
+    expect(button.props.accessibilityState.disabled).toBe(false);
+  });
+
   it('volta para o login', async () => {
     mockParams = { email: 'ana@example.com' };
     await render(<VerifyEmail />);
