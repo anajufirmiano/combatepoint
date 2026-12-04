@@ -1,4 +1,4 @@
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from tests.conftest import (
@@ -85,11 +85,14 @@ async def _seed(client, owner):
 
 
 def _near(radius_km=10, **extra):
+    # Janela até o fim do sábado semeado: com "agora + 8 dias" o teste quebrava
+    # às sextas-feiras, quando a recorrência semanal entrava duas vezes.
+    end_of_saturday = datetime.combine(next_weekday(5) + timedelta(days=1), time(), SP)
     return {
         "lat": COPACABANA["lat"],
         "lng": COPACABANA["lng"],
         "radius_km": radius_km,
-        "date_to": (datetime.now(UTC) + timedelta(days=8)).isoformat(),
+        "date_to": end_of_saturday.isoformat(),
         **extra,
     }
 
