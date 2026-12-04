@@ -38,16 +38,16 @@ describe('abertura animada', () => {
     expect(screen.getAllByTestId(/splash-bar-/, { includeHiddenElements: true })).toHaveLength(4);
   });
 
-  it('a linha do tempo soma 5,5 s, com e sem "reduzir movimento"', () => {
-    expect(SPLASH_DURATION_MS).toBe(5500);
+  it('a linha do tempo soma 6,5 s, com e sem "reduzir movimento"', () => {
+    expect(SPLASH_DURATION_MS).toBe(6500);
     const T = SPLASH_TIMELINE;
-    expect(T.intro + T.trace * T.traces + T.hold + T.fadeOut).toBe(5500);
+    expect(T.intro + T.trace * T.traces + T.hold + T.fadeOut).toBe(6500);
     expect(T.hold).toBeGreaterThan(0);
     const R = SPLASH_REDUCED_TIMELINE;
-    expect(R.wordIn + R.hold + R.fadeOut).toBe(5500);
+    expect(R.wordIn + R.hold + R.fadeOut).toBe(6500);
   });
 
-  it('esconde a splash nativa só depois de desenhar, pulsa as barras e segura 5,5 s', async () => {
+  it('esconde a splash nativa só depois de desenhar, pulsa as barras e segura 6,5 s', async () => {
     const stagger = jest.spyOn(Animated, 'stagger');
     const delay = jest.spyOn(Animated, 'delay');
     const { onReady, onFinish } = await startSplash(false);
