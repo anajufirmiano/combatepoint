@@ -12,8 +12,8 @@ import { colors, fonts } from '@/lib/theme';
  * idêntico à splash nativa e a troca é invisível.
  */
 export const SPLASH_MARK_SIZE = 120;
-/** Duração total da abertura (até sumir por completo): 6,5 s. */
-export const SPLASH_DURATION_MS = 6500;
+/** Duração total da abertura (até sumir por completo): 6 s. */
+export const SPLASH_DURATION_MS = 6000;
 
 /**
  * Linha do tempo da abertura, em ms. A soma dá SPLASH_DURATION_MS.
@@ -56,7 +56,7 @@ function amberBar(d: string, size: number) {
  * Abertura animada: começa exatamente como a splash nativa (fundo #071113 e o
  * símbolo Tatame no centro), as quatro barras pulsam em âmbar em giro horário
  * enquanto o símbolo "encaixa", o nome CombatePoint surge embaixo e tudo esmaece
- * direto para a primeira tela em 6,5 s.
+ * direto para a primeira tela em 6 s.
  *
  * `onReady` roda quando a camada já está desenhada (é onde a splash nativa é
  * escondida); `onFinish` roda no fim, para o layout desmontar a camada.
