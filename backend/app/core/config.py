@@ -1,6 +1,9 @@
 from functools import lru_cache
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+DEV_JWT_SECRET = "dev-only-troque-este-segredo-em-producao-0000"
 
 
 class Settings(BaseSettings):
@@ -11,7 +14,7 @@ class Settings(BaseSettings):
 
     database_url: str = "postgresql+asyncpg://combatspot:combatspot@localhost:5432/combatspot"
 
-    jwt_secret: str = "dev-only-troque-este-segredo-em-producao-0000"
+    jwt_secret: str = DEV_JWT_SECRET
     jwt_algorithm: str = "HS256"
     access_token_ttl_minutes: int = 15
     refresh_token_ttl_days: int = 30
@@ -62,6 +65,35 @@ class Settings(BaseSettings):
     expo_access_token: str | None = None
     reminder_hours_before: int = 2
     max_notification_areas: int = 5
+
+    # Limite de tentativas por IP/usuário (memória do processo; a API roda em 1 processo)
+    rate_limit_enabled: bool = True
+
+    # Monitoramento de erros (opcional): com SENTRY_DSN, exceções vão para o Sentry
+    sentry_dsn: str | None = None
+    sentry_traces_sample_rate: float = 0.0
+
+    # Versão dos Termos de Uso e da Política de Privacidade aceitos no cadastro
+    terms_version: str = "2026-12-04"
+    # Contato do encarregado de dados (LGPD art. 41), mostrado na política
+    privacy_contact_email: str = "privacidade@combatepoint.app"
+    # Quem é o controlador dos dados (nome/razão social e CPF/CNPJ), exigido pela LGPD art. 9º
+    legal_controller: str = "CombatePoint"
+
+    @property
+    def is_production(self) -> bool:
+        return self.environment.lower() in ("production", "prod")
+
+    @model_validator(mode="after")
+    def _guard_production(self):
+        """Em produção a API não sobe com segredo de desenvolvimento ou modo debug."""
+        if not self.is_production:
+            return self
+        if self.jwt_secret == DEV_JWT_SECRET or len(self.jwt_secret) < 32:
+            raise ValueError("JWT_SECRET de produção precisa ser aleatório e ter 32+ caracteres")
+        if self.password_reset_debug:
+            raise ValueError("PASSWORD_RESET_DEBUG não pode ficar ligado em produção")
+        return self
 
 
 @lru_cache

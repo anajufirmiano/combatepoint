@@ -88,7 +88,8 @@ async def test_dry_run_exports_every_table(client, gym_owner, db, db_env, tmp_pa
     ck = frames["checkins"].iloc[0]
     assert ck["occurrence_id"] == occ_id and ck["gym_id"] == gym["id"]
     assert bool(ck["did_check_in"]) and ck["checkin_method"] == "gps"
-    assert ck["checkin_latitude"] == pytest.approx(COPACABANA["lat"])
+    # Posição pessoal sai arredondada (~1 km), nunca o ponto exato
+    assert ck["checkin_latitude"] == round(COPACABANA["lat"], 2)
     assert str(frames["checkins"]["checked_in_at"].dtype).startswith("datetime64")
 
     photo = frames["photo_wall"].iloc[0]

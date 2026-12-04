@@ -32,11 +32,13 @@ def athlete_body(email: str, birth: str, modality: dict, **extra) -> dict:
     return {
         "email": email,
         "password": "senha-forte-123",
+        "accept_terms": True,
         "role": "athlete",
         "full_name": "Atleta Novo",
         "birth_date": birth,
         "sex": "female",
         "modality": modality,
+        "guardian_consent": True,  # parte dos casos é de menores de 18
         **extra,
     }
 

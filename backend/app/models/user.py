@@ -24,6 +24,11 @@ class User(UUIDPkMixin, TimestampMixin, Base):
     role: Mapped[UserRole] = mapped_column(pg_enum(UserRole, "user_role"), nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # LGPD: prova do aceite dos Termos/Política (versão e quando) e, para menores
+    # de 18, de que o responsável legal autorizou o cadastro (art. 14).
+    terms_version: Mapped[str | None] = mapped_column(Text)
+    terms_accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    guardian_consent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     athlete_profile: Mapped["AthleteProfile | None"] = relationship(  # noqa: F821
         back_populates="user", uselist=False, lazy="raise"

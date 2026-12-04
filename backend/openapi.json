@@ -273,6 +273,53 @@
         ]
       }
     },
+    "/api/v1/me/accept-terms": {
+      "post": {
+        "tags": [
+          "me"
+        ],
+        "summary": "Accept Terms",
+        "description": "Registra o aceite da versão atual dos Termos de Uso e da Política de Privacidade.",
+        "operationId": "accept_terms_api_v1_me_accept_terms_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptTermsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/me/home-gym": {
       "put": {
         "tags": [
@@ -3972,25 +4019,62 @@
         }
       }
     },
+    "/legal/privacidade": {
+      "get": {
+        "tags": [
+          "legal"
+        ],
+        "summary": "Política de Privacidade",
+        "operationId": "privacy_legal_privacidade_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/legal/termos": {
+      "get": {
+        "tags": [
+          "legal"
+        ],
+        "summary": "Termos de Uso",
+        "operationId": "terms_legal_termos_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "tags": [
           "health"
         ],
         "summary": "Health",
+        "description": "Usado pelo healthcheck do Docker e pelo monitor externo: confere o banco também.",
         "operationId": "health_health_get",
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {
-                  "additionalProperties": {
-                    "type": "string"
-                  },
-                  "type": "object",
-                  "title": "Response Health Health Get"
-                }
+                "schema": {}
               }
             }
           }
@@ -4000,6 +4084,30 @@
   },
   "components": {
     "schemas": {
+      "AcceptTermsIn": {
+        "properties": {
+          "accept_terms": {
+            "type": "boolean",
+            "title": "Accept Terms"
+          },
+          "guardian_consent": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guardian Consent"
+          }
+        },
+        "type": "object",
+        "required": [
+          "accept_terms"
+        ],
+        "title": "AcceptTermsIn"
+      },
       "AccessMode": {
         "type": "string",
         "enum": [
@@ -8503,6 +8611,22 @@
                 "type": "null"
               }
             ]
+          },
+          "accept_terms": {
+            "type": "boolean",
+            "title": "Accept Terms",
+            "default": false
+          },
+          "guardian_consent": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guardian Consent"
           }
         },
         "type": "object",
@@ -8820,6 +8944,11 @@
               }
             ],
             "title": "Home Gym Name"
+          },
+          "terms_pending": {
+            "type": "boolean",
+            "title": "Terms Pending",
+            "default": false
           }
         },
         "type": "object",

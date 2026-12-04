@@ -37,6 +37,7 @@ async def test_register_saves_full_name_and_requires_it(client):
             "full_name": "  Ana   Júlia  ",
             "email": "espaco@example.com",
             "password": "senha-forte-123",
+            "accept_terms": True,
             "role": "athlete",
             "birth_date": "1990-01-01",
             "sex": "female",

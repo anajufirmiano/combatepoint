@@ -18,6 +18,7 @@ from app.core.security import (
 from app.models import AthleteProfile, Gym, PasswordResetCode, RefreshToken, User
 from app.models.enums import UserRole
 from app.schemas.auth import (
+    AcceptTermsIn,
     AuthOut,
     ForgotPasswordIn,
     ForgotPasswordOut,
@@ -27,9 +28,12 @@ from app.schemas.auth import (
     ResetPasswordIn,
     TokenPair,
     UserOut,
+    is_minor,
 )
 from app.services import athletes, grading, gyms
 from app.services.mailer import send_email
+
+_DUMMY_HASH = hash_password("combatepoint-senha-inexistente")
 
 
 async def profile_completed(db: AsyncSession, user: User) -> bool:
@@ -52,6 +56,7 @@ async def user_out(db: AsyncSession, user: User) -> UserOut:
         profile_completed=await profile_completed(db, user),
         home_gym_id=user.home_gym_id,
         home_gym_name=home_gym_name,
+        terms_pending=user.terms_version != settings.terms_version,
     )
 
 
@@ -65,6 +70,31 @@ async def set_home_gym(db: AsyncSession, user: User, data: HomeGymIn) -> UserOut
         await _check_gym_exists(db, data.home_gym_id)
     user.home_gym_id = data.home_gym_id
     user.home_gym_name = None if data.home_gym_id else data.home_gym_name
+    await db.commit()
+    return await user_out(db, user)
+
+
+async def accept_terms(db: AsyncSession, user: User, data: AcceptTermsIn) -> UserOut:
+    """Contas antigas (ou após nova versão dos Termos) aceitam aqui."""
+    if not data.accept_terms:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "Aceite os Termos de Uso e a Política de Privacidade",
+        )
+    now = datetime.now(UTC)
+    if user.role == UserRole.ATHLETE:
+        birth = await db.scalar(
+            select(AthleteProfile.birth_date).where(AthleteProfile.user_id == user.id)
+        )
+        if is_minor(birth) and not data.guardian_consent and user.guardian_consent_at is None:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                "Menores de 18 anos precisam da autorização do responsável legal",
+            )
+        if data.guardian_consent:
+            user.guardian_consent_at = now
+    user.terms_version = settings.terms_version
+    user.terms_accepted_at = now
     await db.commit()
     return await user_out(db, user)
 
@@ -100,6 +130,9 @@ async def register(db: AsyncSession, data: RegisterIn) -> AuthOut:
         role=data.role,
         home_gym_id=data.home_gym_id,
         home_gym_name=data.home_gym_name,
+        terms_version=settings.terms_version,
+        terms_accepted_at=datetime.now(UTC),
+        guardian_consent_at=datetime.now(UTC) if data.guardian_consent else None,
     )
     db.add(user)
     await db.flush()
@@ -124,7 +157,9 @@ async def register(db: AsyncSession, data: RegisterIn) -> AuthOut:
 
 async def login(db: AsyncSession, data: LoginIn) -> AuthOut:
     user = await db.scalar(select(User).where(User.email == data.email))
-    if user is None or not verify_password(data.password, user.password_hash):
+    # Sem conta, confere contra um hash falso: o tempo de resposta não revela o e-mail
+    ok = verify_password(data.password, user.password_hash if user else _DUMMY_HASH)
+    if user is None or not ok:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "E-mail ou senha inválidos")
     if not user.is_active:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Conta desativada")

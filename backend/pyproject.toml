@@ -18,6 +18,7 @@ dependencies = [
     "python-dateutil>=2.9",
     "boto3>=1.35",
     "httpx>=0.28",
+    "sentry-sdk[fastapi]>=2.20",
 ]
 
 [dependency-groups]

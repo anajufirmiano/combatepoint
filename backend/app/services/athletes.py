@@ -1,9 +1,9 @@
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import AthleteModality, AthleteProfile, User
+from app.models import AthleteModality, AthleteProfile, Attendance, EventOccurrence, Gym, User
 from app.models.enums import MediaPurpose, UserRole
 from app.schemas.athlete import (
     AthleteModalityIn,
@@ -72,9 +72,30 @@ def modalities_out(profile: AthleteProfile) -> list[AthleteModalityOut]:
     ]
 
 
-def profile_out(profile: AthleteProfile, viewer: User) -> AthleteProfileOut:
-    # Peso só aparece para o próprio atleta e para academias (triagem de sparring)
-    can_see_weight = viewer.id == profile.user_id or viewer.role == UserRole.GYM
+async def gym_hosts_athlete(db: AsyncSession, gym_user: User, athlete_id: uuid.UUID) -> bool:
+    """A academia tem (ou teve) este atleta pedindo vaga em algum treino dela."""
+    if gym_user.role != UserRole.GYM:
+        return False
+    return bool(
+        await db.scalar(
+            select(
+                exists()
+                .where(Attendance.athlete_id == athlete_id)
+                .where(EventOccurrence.id == Attendance.occurrence_id)
+                .where(Gym.id == EventOccurrence.gym_id)
+                .where(Gym.owner_user_id == gym_user.id)
+            )
+        )
+    )
+
+
+def profile_out(
+    profile: AthleteProfile, viewer: User, *, gym_can_screen: bool = False
+) -> AthleteProfileOut:
+    # Peso e idade (dados de menores inclusive) só para o próprio atleta e para a
+    # academia que recebe o atleta em um treino (triagem de sparring). Qualquer conta
+    # pode se cadastrar como academia, então ser "academia" sozinho não basta.
+    can_see_weight = viewer.id == profile.user_id or gym_can_screen
     return AthleteProfileOut(
         user_id=profile.user_id,
         full_name=profile.full_name,

@@ -24,6 +24,7 @@ async def test_duplicate_email_and_wrong_password(client):
             "full_name": "Outra Pessoa",
             "email": "X@example.com",
             "password": "outra-senha-1",
+            "accept_terms": True,
             "role": "athlete",
             "birth_date": "1990-01-01",
             "sex": "female",

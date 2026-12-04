@@ -5,6 +5,7 @@ from fastapi import APIRouter, HTTPException, Query, Request, status
 
 from app.core.config import settings
 from app.core.deps import DB, CurrentUser, GymUser
+from app.core.rate_limit import hit
 from app.models import MediaAsset
 from app.models.enums import ContentStatus, PhotoKind
 from app.schemas.media import (
@@ -26,6 +27,7 @@ router = APIRouter(tags=["media"])
 @router.post("/uploads", response_model=UploadTicket, status_code=status.HTTP_201_CREATED)
 async def request_upload(data: UploadRequest, user: CurrentUser, db: DB):
     """1º passo: pede uma URL para enviar a imagem direto ao storage."""
+    hit(f"upload:user:{user.id}", 60, 3600)
     return await media.request_upload(db, user, data)
 
 

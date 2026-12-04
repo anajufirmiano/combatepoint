@@ -24,6 +24,8 @@ execução (foto completa do momento, coluna _exported_at em UTC).
 Nunca exportados: users.password_hash, refresh_tokens, password_reset_codes,
 push_devices (tokens de push), event_occurrences.checkin_code (código do QR de
 check-in), gyms.pix_key e users.email (dado pessoal sem uso analítico).
+Localização pessoal do atleta (casa e ponto do check-in) sai arredondada para 2 casas
+decimais (~1 km): dá para analisar por bairro sem revelar o endereço de ninguém.
 """
 
 from __future__ import annotations
@@ -69,7 +71,7 @@ QUERIES: dict[str, str] = {
             u.updated_at
         FROM users u
     """,
-    # Perfil do atleta, com a localização de casa (se informada)
+    # Perfil do atleta, com a região de casa (se informada), arredondada para ~1 km
     "athletes": """
         SELECT
             a.user_id::text                      AS athlete_id,
@@ -78,8 +80,8 @@ QUERIES: dict[str, str] = {
             a.sex::text                          AS sex,
             a.city,
             a.neighborhood,
-            ST_Y(a.home_location::geometry)      AS home_latitude,
-            ST_X(a.home_location::geometry)      AS home_longitude,
+            round(ST_Y(a.home_location::geometry)::numeric, 2)::float8 AS home_latitude,
+            round(ST_X(a.home_location::geometry)::numeric, 2)::float8 AS home_longitude,
             a.approx_weight_kg::float8           AS approx_weight_kg,
             a.bio,
             a.avatar_id IS NOT NULL              AS has_avatar,
@@ -213,8 +215,8 @@ QUERIES: dict[str, str] = {
             a.checked_in_at,
             a.checked_in_at IS NOT NULL           AS did_check_in,
             a.checkin_method::text                AS checkin_method,
-            ST_Y(a.checkin_location::geometry)    AS checkin_latitude,
-            ST_X(a.checkin_location::geometry)    AS checkin_longitude,
+            round(ST_Y(a.checkin_location::geometry)::numeric, 2)::float8 AS checkin_latitude,
+            round(ST_X(a.checkin_location::geometry)::numeric, 2)::float8 AS checkin_longitude,
             a.created_at,
             a.updated_at
         FROM attendances a

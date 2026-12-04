@@ -10,13 +10,14 @@ import type { LatLng } from '@/api/types';
 import { BirthDateField, GraduationPicker, ModalitySelect, SexPicker } from '@/components/athlete-fields';
 import { VisitorFeePicker } from '@/components/gym/visitor-fee';
 import { HomeGymPicker } from '@/components/gym-picker';
+import { ConsentCheck, GUARDIAN_CHECK_LABEL, TERMS_CHECK_LABEL, TermsLabel } from '@/components/consent';
 import { Icon, type IconName } from '@/components/icon';
 import { LocationPicker } from '@/components/location-picker';
 import { ModalityChips } from '@/components/modality-picker';
 import { Text } from '@/components/text';
 import { Button, Loading, SectionTitle, TextField, TextLink } from '@/components/ui';
 import { FALLBACK_LOCATION, useCurrentLocation } from '@/hooks/use-location';
-import { type RegisterValues, registerBody, registerSchema } from '@/lib/auth-forms';
+import { isMinor, type RegisterValues, registerBody, registerSchema } from '@/lib/auth-forms';
 import { ageFromText, athleteModalities, keepValidGraduation } from '@/lib/grading';
 import { EMPTY_VISITOR_FEE } from '@/lib/visitor-fee';
 import { colors, font, radius, spacing, tints } from '@/lib/theme';
@@ -62,9 +63,13 @@ export default function Register() {
       email: '',
       password: '',
       confirm: '',
+      accept_terms: false,
+      guardian_consent: false,
     },
   });
   const role = useWatch({ control, name: 'role' });
+  const birth = useWatch({ control, name: 'birth' });
+  const minor = role === 'athlete' && isMinor(birth);
 
   const onSubmit = handleSubmit(async (values) => {
     setError(null);
@@ -160,6 +165,36 @@ export default function Register() {
               onSubmitEditing={() => onSubmit()}
               error={fieldState.error?.message}
             />
+          )}
+        />
+        {minor ? (
+          <Controller
+            control={control}
+            name="guardian_consent"
+            render={({ field, fieldState }) => (
+              <ConsentCheck
+                checked={!!field.value}
+                onChange={field.onChange}
+                label={GUARDIAN_CHECK_LABEL}
+                error={fieldState.error?.message}>
+                <Text style={font.body}>
+                  Menor de 18 anos: sou o responsável legal ou tenho a autorização dele para este cadastro.
+                </Text>
+              </ConsentCheck>
+            )}
+          />
+        ) : null}
+        <Controller
+          control={control}
+          name="accept_terms"
+          render={({ field, fieldState }) => (
+            <ConsentCheck
+              checked={!!field.value}
+              onChange={field.onChange}
+              label={TERMS_CHECK_LABEL}
+              error={fieldState.error?.message}>
+              <TermsLabel />
+            </ConsentCheck>
           )}
         />
         {error ? <Text style={styles.error}>{error}</Text> : null}

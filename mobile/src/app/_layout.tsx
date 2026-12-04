@@ -63,7 +63,9 @@ export default function RootLayout() {
   if (status === 'loading' || !fontsReady) return null;
 
   const signedIn = status === 'signedIn';
-  const ready = signedIn && !!user?.profile_completed;
+  // Sem o aceite da versão atual dos Termos (LGPD), nada além da tela de aceite
+  const termsPending = signedIn && !!user?.terms_pending;
+  const ready = signedIn && !termsPending && !!user?.profile_completed;
 
   return (
     <QueryClientProvider client={queryClient}>
@@ -82,7 +84,10 @@ export default function RootLayout() {
           <Stack.Protected guard={!signedIn}>
             <Stack.Screen name="(auth)" options={{ headerShown: false }} />
           </Stack.Protected>
-          <Stack.Protected guard={signedIn && !user?.profile_completed}>
+          <Stack.Protected guard={termsPending}>
+            <Stack.Screen name="accept-terms" options={{ headerShown: false }} />
+          </Stack.Protected>
+          <Stack.Protected guard={signedIn && !termsPending && !user?.profile_completed}>
             <Stack.Screen name="onboarding" options={{ headerShown: false }} />
           </Stack.Protected>
           <Stack.Protected guard={ready}>

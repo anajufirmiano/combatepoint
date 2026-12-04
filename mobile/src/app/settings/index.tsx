@@ -9,6 +9,7 @@ import { Icon, type IconName } from '@/components/icon';
 import { APP_NAME } from '@/components/logo';
 import { Text } from '@/components/text';
 import { Button } from '@/components/ui';
+import { openLegal, PRIVACY_URL, TERMS_URL } from '@/lib/legal';
 import { signOutAndUnregister } from '@/lib/sign-out';
 import { colors, fonts, radius, spacing, states, tints } from '@/lib/theme';
 import { useSession } from '@/stores/session';
@@ -80,6 +81,8 @@ export default function Settings() {
           <Rows>
             <Item icon="block" label="Bloqueados" detail="Quem não vê você nem suas fotos" href="/settings/blocked" />
             <Item icon="trash" label="Excluir conta" detail="Apaga seus dados de vez" danger href="/settings/delete-account" />
+            <Item icon="shield" label="Política de Privacidade" detail="Como usamos seus dados (LGPD)" onPress={() => openLegal(PRIVACY_URL)} />
+            <Item icon="copy" label="Termos de Uso" detail="Regras do app e dos treinos" onPress={() => openLegal(TERMS_URL)} />
           </Rows>
           <Button title="Sair da conta" variant="secondary" onPress={confirmSignOut} />
           <Text style={styles.versionText}>

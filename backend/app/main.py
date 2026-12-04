@@ -1,15 +1,37 @@
 import asyncio
 import contextlib
+import logging
+import uuid
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, JSONResponse
+from sqlalchemy import text
 
+from app.api import legal
 from app.api.v1.router import api_router
 from app.core.config import settings
+from app.core.deps import DB
+from app.core.logging import setup_logging
 from app.jobs.scheduler import loop_forever
 from app.services.storage import get_storage
 from app.services.storage.local import LocalStorage
+
+setup_logging()
+log = logging.getLogger("combatspot.api")
+
+if settings.sentry_dsn:
+    import sentry_sdk
+
+    try:
+        # O SDK 3.x não envia IP, cookies nem corpo de requisição por padrão (sem PII)
+        sentry_sdk.init(
+            dsn=settings.sentry_dsn,
+            environment=settings.environment,
+            traces_sample_rate=settings.sentry_traces_sample_rate,
+        )
+    except Exception:  # noqa: BLE001 — monitoramento nunca derruba a API
+        log.exception("Sentry não inicializado")
 
 
 @asynccontextmanager
@@ -27,8 +49,39 @@ app = FastAPI(
     version="0.1.0",
     description="API do app mobile CombatePoint (treinos livres de luta).",
     lifespan=lifespan,
+    # Em produção a documentação interativa fica fechada (o app usa o openapi.json do repo)
+    docs_url=None if settings.is_production else "/docs",
+    redoc_url=None if settings.is_production else "/redoc",
+    openapi_url=None if settings.is_production else "/openapi.json",
 )
 app.include_router(api_router)
+app.include_router(legal.router)
+
+SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+}
+
+
+@app.middleware("http")
+async def request_context(request: Request, call_next):
+    """Cabeçalhos de segurança, id da requisição e log de erro inesperado (sem dados pessoais)."""
+    request_id = request.headers.get("x-request-id") or uuid.uuid4().hex[:16]
+    try:
+        response = await call_next(request)
+    except Exception:
+        log.exception(
+            "erro não tratado request_id=%s %s %s", request_id, request.method, request.url.path
+        )
+        response = JSONResponse(
+            {"detail": "Erro interno. Tente de novo em instantes.", "request_id": request_id},
+            status_code=500,
+        )
+    for k, v in SECURITY_HEADERS.items():
+        response.headers.setdefault(k, v)
+    response.headers["X-Request-ID"] = request_id
+    return response
 
 
 @app.get("/media/{key:path}", include_in_schema=False)
@@ -48,5 +101,11 @@ async def local_media(key: str):
 
 
 @app.get("/health", tags=["health"])
-async def health() -> dict[str, str]:
-    return {"status": "ok"}
+async def health(db: DB):
+    """Usado pelo healthcheck do Docker e pelo monitor externo: confere o banco também."""
+    try:
+        await asyncio.wait_for(db.execute(text("SELECT 1")), timeout=3)
+    except Exception:  # noqa: BLE001
+        log.exception("health: banco indisponível")
+        return JSONResponse({"status": "degraded", "database": "down"}, status_code=503)
+    return {"status": "ok", "database": "ok"}

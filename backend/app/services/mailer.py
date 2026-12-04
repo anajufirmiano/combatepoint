@@ -19,9 +19,23 @@ def _send_smtp(msg: EmailMessage) -> None:
         smtp.send_message(msg)
 
 
+def mask_email(email: str) -> str:
+    """ana.julia@x.com -> a***@x.com (o log não guarda o e-mail inteiro)."""
+    user, _, domain = email.partition("@")
+    return f"{user[:1]}***@{domain}" if domain else "***"
+
+
 async def send_email(to: str, subject: str, body: str) -> None:
     if not settings.smtp_host:
-        log.warning("E-mail não enviado (SMTP_HOST vazio). Para: %s | %s\n%s", to, subject, body)
+        if settings.is_production:
+            # Nunca escrever o corpo (tem código de senha) no log de produção
+            log.error(
+                "E-mail NÃO enviado: configure SMTP_HOST. Para: %s | %s", mask_email(to), subject
+            )
+        else:
+            log.warning(
+                "E-mail não enviado (SMTP_HOST vazio). Para: %s | %s\n%s", to, subject, body
+            )
         return
     msg = EmailMessage()
     msg["From"] = settings.mail_from
@@ -31,4 +45,4 @@ async def send_email(to: str, subject: str, body: str) -> None:
     try:
         await asyncio.to_thread(_send_smtp, msg)
     except Exception:  # noqa: BLE001 — falha de e-mail não pode derrubar a requisição
-        log.exception("Falha ao enviar e-mail para %s", to)
+        log.exception("Falha ao enviar e-mail para %s", mask_email(to))

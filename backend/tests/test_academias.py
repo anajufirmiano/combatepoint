@@ -31,6 +31,7 @@ async def test_gym_signup_creates_gym_with_address_and_instagram(client, db):
         json={
             "email": "leao@example.com",
             "password": "senha-forte-123",
+            "accept_terms": True,
             "role": "gym",
             "gym": signup_gym(
                 "  Leão   BJJ ",
@@ -80,6 +81,7 @@ async def test_athlete_signup_with_home_gym_by_id_or_name(client, gym_owner):
             "full_name": "Fulano",
             "email": "a3@example.com",
             "password": "senha-forte-123",
+            "accept_terms": True,
             "role": "athlete",
             "home_gym_id": str(uuid.uuid4()),
         },

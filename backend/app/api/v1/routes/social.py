@@ -5,6 +5,7 @@ import uuid
 from fastapi import APIRouter, Query, status
 
 from app.core.deps import DB, AthleteUser, CurrentUser
+from app.core.rate_limit import hit
 from app.schemas.event import FavoriteGymOut
 from app.schemas.moderation import BlockIn, BlockOut, DeleteAccountIn, ReportIn, ReportOut
 from app.schemas.notification import (
@@ -116,6 +117,7 @@ async def mark_read(data: MarkReadIn, user: CurrentUser, db: DB):
     tags=["moderation"],
 )
 async def report(data: ReportIn, user: CurrentUser, db: DB):
+    hit(f"report:user:{user.id}", 20, 3600)
     item = await account.report(db, user, data)
     return ReportOut(id=item.id, status=item.status.value, created_at=item.created_at)
 
@@ -145,4 +147,5 @@ async def unblock(user_id: uuid.UUID, user: CurrentUser, db: DB):
     summary="Excluir minha conta (exige a senha)",
 )
 async def delete_me(data: DeleteAccountIn, user: CurrentUser, db: DB):
+    hit(f"delete:user:{user.id}", 5, 900)  # freia adivinhação de senha com token roubado
     await account.delete_account(db, user, data.password)

@@ -24,7 +24,7 @@ beforeEach(() => {
   fetchMock.mockReset();
   useSession.setState({
     status: 'signedIn',
-    user: { id: 'u1', email: 'a@b.com', role: 'athlete', profile_completed: true },
+    user: { id: 'u1', email: 'a@b.com', role: 'athlete', profile_completed: true, terms_pending: false },
     accessToken: 'old-access',
     refreshToken: 'old-refresh',
   });

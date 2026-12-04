@@ -53,7 +53,7 @@ beforeEach(() => {
 });
 
 describe('validação dos formulários', () => {
-  const access = { email: 'ana@example.com', password: 'senha-forte-123', confirm: 'senha-forte-123' };
+  const access = { email: 'ana@example.com', password: 'senha-forte-123', confirm: 'senha-forte-123', accept_terms: true };
   const athlete = {
     ...access,
     role: 'athlete' as const,
@@ -128,6 +128,7 @@ describe('validação dos formulários', () => {
       email: 'ana@example.com',
       password: 'senha-forte-123',
       role: 'athlete',
+      accept_terms: true,
       full_name: 'Ana Júlia',
       birth_date: '1995-05-20',
       sex: 'female',
@@ -138,6 +139,19 @@ describe('validação dos formulários', () => {
     const body = registerBody(gym, point);
     expect(body.full_name).toBeUndefined();
     expect(body.gym).toMatchObject({ name: 'Leão BJJ', state: 'RJ', instagram: 'leao.bjj', location: point, modality_ids: [1] });
+  });
+
+  it('exige o aceite dos termos e, para menor de 18, a autorização do responsável', () => {
+    const noTerms = registerSchema.safeParse({ ...athlete, accept_terms: false });
+    expect(noTerms.error!.issues.map((i) => i.message)).toContain('Aceite os Termos de Uso e a Política de Privacidade');
+    expect(registerSchema.safeParse({ ...gym, accept_terms: undefined }).success).toBe(false);
+    const year = new Date().getFullYear() - 14;
+    const minor = { ...athlete, birth: `10/01/${year}`, graduation: { rank_id: 1, degree: null } };
+    const r = registerSchema.safeParse(minor);
+    expect(r.error!.issues.map((i) => i.message)).toContain('Menores de 18 anos precisam da autorização do responsável');
+    expect(registerSchema.safeParse({ ...minor, guardian_consent: true }).success).toBe(true);
+    expect(registerBody({ ...minor, guardian_consent: true }, { lat: 0, lng: 0 })).toMatchObject({ guardian_consent: true });
+    expect(registerBody(athlete, { lat: 0, lng: 0 })).not.toHaveProperty('guardian_consent');
   });
 
   it('redefinição exige código de 6 números', () => {
@@ -163,6 +177,7 @@ describe('cadastro', () => {
     await fireEvent.changeText(screen.getByLabelText('E-mail'), 'ana@example.com');
     await fireEvent.changeText(screen.getByLabelText('Senha'), 'senha-forte-123');
     await fireEvent.changeText(screen.getByLabelText('Confirmar senha'), 'senha-forte-123');
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Aceito os Termos de Uso e a Política de Privacidade' }));
   };
 
   const fillAthlete = async (birth = '20051995', modality = 'Jiu-Jitsu', rank = 'Roxa') => {
@@ -188,6 +203,7 @@ describe('cadastro', () => {
     expect(mockPost).toHaveBeenCalledWith('/api/v1/auth/register', {
       body: {
         role: 'athlete',
+        accept_terms: true,
         full_name: 'Ana Júlia',
         birth_date: '1995-05-20',
         sex: 'female',
@@ -283,6 +299,7 @@ describe('cadastro', () => {
     expect(mockPost).toHaveBeenCalledWith('/api/v1/auth/register', {
       body: {
         role: 'gym',
+        accept_terms: true,
         email: 'ana@example.com',
         password: 'senha-forte-123',
         gym: {

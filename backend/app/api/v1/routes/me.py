@@ -2,7 +2,7 @@ from fastapi import APIRouter, HTTPException, Query, status
 
 from app.core.deps import DB, AthleteUser, CurrentUser, GymUser
 from app.schemas.athlete import AthleteProfileIn, AthleteProfileOut
-from app.schemas.auth import HomeGymIn, UserOut
+from app.schemas.auth import AcceptTermsIn, HomeGymIn, UserOut
 from app.schemas.event import GymAgendaItem
 from app.schemas.gym import GymOut
 from app.services import athletes, auth, gyms, occurrences
@@ -13,6 +13,12 @@ router = APIRouter(prefix="/me", tags=["me"])
 @router.get("", response_model=UserOut)
 async def me(user: CurrentUser, db: DB):
     return await auth.user_out(db, user)
+
+
+@router.post("/accept-terms", response_model=UserOut)
+async def accept_terms(data: AcceptTermsIn, user: CurrentUser, db: DB):
+    """Registra o aceite da versão atual dos Termos de Uso e da Política de Privacidade."""
+    return await auth.accept_terms(db, user, data)
 
 
 @router.put("/home-gym", response_model=UserOut)

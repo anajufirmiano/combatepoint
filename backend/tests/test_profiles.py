@@ -3,6 +3,7 @@ from tests.conftest import (
     IPANEMA,
     SAO_PAULO,
     auth,
+    create_event,
     create_gym,
     register,
 )
@@ -73,7 +74,7 @@ async def test_rank_or_experience_required(client, athlete):
     assert r.status_code == 422
 
 
-async def test_weight_visible_only_to_self_and_gyms(client, athlete, gym_owner):
+async def test_weight_visible_only_to_self_and_host_gym(client, athlete, gym_owner):
     await client.put("/api/v1/me/athlete-profile", headers=auth(athlete), json=ATHLETE_PROFILE)
     other = await register(client, "outro@example.com", "athlete")
     athlete_id = athlete["user"]["id"]
@@ -86,7 +87,20 @@ async def test_weight_visible_only_to_self_and_gyms(client, athlete, gym_owner):
     ).json()
     assert seen_by_athlete["approx_weight_kg"] is None
     assert seen_by_athlete["home_location"] is None
-    assert seen_by_gym["approx_weight_kg"] == "64.5"
+    # Qualquer conta pode ser "academia": sem relação com o atleta, não vê peso/idade
+    assert seen_by_gym["approx_weight_kg"] is None and seen_by_gym["age"] is None
+
+    gym = await create_gym(client, gym_owner)
+    event = await create_event(client, gym_owner, gym["id"])
+    occ_id = event["upcoming_occurrences"][0]["id"]
+    r = await client.post(
+        f"/api/v1/occurrences/{occ_id}/attendance", headers=auth(athlete), json={}
+    )
+    assert r.status_code == 201, r.text
+    seen_by_host = (
+        await client.get(f"/api/v1/athletes/{athlete_id}", headers=auth(gym_owner))
+    ).json()
+    assert seen_by_host["approx_weight_kg"] == "64.5" and seen_by_host["age"] is not None
 
 
 async def test_role_enforcement(client, athlete, gym_owner):

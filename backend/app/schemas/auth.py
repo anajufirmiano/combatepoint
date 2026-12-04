@@ -36,6 +36,10 @@ class RegisterIn(BaseModel):
     sex: Sex | None = None
     modality: AthleteModalityIn | None = None
     gym: GymCreate | None = None
+    # LGPD: aceite expresso dos Termos de Uso e da Política de Privacidade
+    accept_terms: bool = False
+    # Atleta menor de 18: o responsável legal autoriza o cadastro (LGPD art. 14)
+    guardian_consent: bool | None = None
 
     @field_validator("full_name", "home_gym_name")
     @classmethod
@@ -44,6 +48,8 @@ class RegisterIn(BaseModel):
 
     @model_validator(mode="after")
     def _by_role(self):
+        if not self.accept_terms:
+            raise ValueError("Aceite os Termos de Uso e a Política de Privacidade")
         if self.role == UserRole.ATHLETE:
             if not self.full_name or len(self.full_name) < 2:
                 raise ValueError("Informe seu nome")
@@ -57,6 +63,8 @@ class RegisterIn(BaseModel):
                 raise ValueError("Informe o sexo")
             if self.modality is None:
                 raise ValueError("Escolha a modalidade")
+            if is_minor(self.birth_date) and not self.guardian_consent:
+                raise ValueError("Menores de 18 anos precisam da autorização do responsável legal")
             if self.home_gym_id is not None:
                 self.home_gym_name = None
         else:
@@ -67,6 +75,20 @@ class RegisterIn(BaseModel):
             self.home_gym_id = None
             self.home_gym_name = None
         return self
+
+
+def is_minor(birth_date: date | None) -> bool:
+    if birth_date is None:
+        return False
+    today = date.today()
+    had_birthday = (today.month, today.day) >= (birth_date.month, birth_date.day)
+    age = today.year - birth_date.year - (0 if had_birthday else 1)
+    return age < 18
+
+
+class AcceptTermsIn(BaseModel):
+    accept_terms: bool
+    guardian_consent: bool | None = None
 
 
 class HomeGymIn(BaseModel):
@@ -120,6 +142,8 @@ class UserOut(BaseModel):
     home_gym_id: uuid.UUID | None = None
     # Nome da academia cadastrada ou o nome digitado pelo atleta
     home_gym_name: str | None = None
+    # true quando a conta ainda não aceitou a versão atual dos Termos/Política
+    terms_pending: bool = False
 
 
 class AuthOut(TokenPair):

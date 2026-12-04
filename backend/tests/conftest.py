@@ -115,7 +115,7 @@ def signup_gym(name: str = "Academia do Cadastro", **overrides) -> dict:
 
 
 async def register(client: AsyncClient, email: str, role: str, **extra) -> dict:
-    payload = {"email": email, "password": "senha-forte-123", "role": role}
+    payload = {"email": email, "password": "senha-forte-123", "role": role, "accept_terms": True}
     if role == "gym":
         payload["gym"] = signup_gym()
     else:
@@ -188,6 +188,18 @@ import uuid as _uuid  # noqa: E402
 from app.core.config import settings  # noqa: E402
 from app.services.notifications.push import PushResult, set_push_sender  # noqa: E402
 from app.services.storage import get_storage  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def no_rate_limit():
+    """Os testes fazem muitos logins seguidos do mesmo IP; o limite tem teste próprio."""
+    from app.core import rate_limit
+
+    settings.rate_limit_enabled = False
+    rate_limit.reset()
+    yield
+    settings.rate_limit_enabled = False
+    rate_limit.reset()
 
 
 @pytest.fixture(scope="session", autouse=True)

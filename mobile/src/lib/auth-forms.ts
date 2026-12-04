@@ -63,17 +63,21 @@ export const registerSchema = z
     email: emailSchema,
     password: passwordSchema,
     confirm,
+    accept_terms: z.boolean().optional(),
+    guardian_consent: z.boolean().optional(),
   })
   .superRefine((v, ctx) => {
     const need = (ok: boolean, path: string, message: string) => {
       if (!ok) ctx.addIssue({ code: 'custom', path: [path], message });
     };
+    need(!!v.accept_terms, 'accept_terms', 'Aceite os Termos de Uso e a Política de Privacidade');
     if (v.role === 'athlete') {
       need((v.full_name ?? '').length >= 2, 'full_name', 'Informe seu nome completo');
       need(ageFromText(v.birth) != null, 'birth', 'Data inválida (DD/MM/AAAA)');
       need(!!v.sex, 'sex', 'Escolha o sexo');
       need(v.modality_id != null, 'modality_id', 'Escolha a modalidade');
       need(v.modality_id == null || v.graduation?.rank_id != null, 'graduation', 'Escolha a graduação');
+      need(!isMinor(v.birth) || !!v.guardian_consent, 'guardian_consent', 'Menores de 18 anos precisam da autorização do responsável');
       return;
     }
     need((v.gym_name ?? '').length >= 2, 'gym_name', 'Informe o nome da academia');
@@ -88,15 +92,22 @@ export const registerSchema = z
   .refine((v) => v.password === v.confirm, { path: ['confirm'], message: 'As senhas não conferem' });
 export type RegisterValues = z.infer<typeof registerSchema>;
 
+/** Menor de 18 anos pela data digitada (LGPD art. 14: precisa do responsável). */
+export function isMinor(birth?: string): boolean {
+  const age = ageFromText(birth);
+  return age != null && age < 18;
+}
+
 const blankToNull = (v?: string) => (v && v.trim() ? v.trim() : null);
 
 /** Monta o corpo do POST /auth/register a partir do formulário. */
 export function registerBody(v: RegisterValues, location: LatLng): RegisterIn {
-  const base = { email: v.email.trim(), password: v.password, role: v.role };
+  const base = { email: v.email.trim(), password: v.password, role: v.role, accept_terms: !!v.accept_terms };
   if (v.role === 'athlete') {
     const home = v.home_gym;
     return {
       ...base,
+      ...(isMinor(v.birth) ? { guardian_consent: !!v.guardian_consent } : {}),
       full_name: (v.full_name ?? '').trim(),
       birth_date: parseBirthDate(v.birth),
       sex: v.sex ?? null,
