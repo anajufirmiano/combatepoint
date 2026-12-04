@@ -1,10 +1,11 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
   type PressableProps,
   StyleSheet,
   TextInput,
+  type TextInputInstance,
   type TextInputProps,
   View,
   type ViewStyle,
@@ -53,23 +54,60 @@ export function Button({ title, variant = 'primary', loading, disabled, style, .
   );
 }
 
+/**
+ * Campo de texto com rótulo e erro. Com `secureTextEntry` (senha) ganha um botão de olho
+ * para mostrar/ocultar os caracteres, sem apagar o que foi digitado nem tirar o foco.
+ */
 export function TextField({
   label,
   error,
   style,
+  secureTextEntry,
   ...rest
 }: TextInputProps & { label: string; error?: string }) {
+  const inputRef = useRef<TextInputInstance>(null);
+  const [hidden, setHidden] = useState(true);
+  const isPassword = !!secureTextEntry;
+
+  const toggle = () => {
+    const focused = inputRef.current?.isFocused() ?? false;
+    setHidden((h) => !h);
+    // Trocar secureTextEntry pode fazer o teclado piscar: devolve o foco se estava no campo
+    if (focused) requestAnimationFrame(() => inputRef.current?.focus());
+  };
+
   return (
     <View style={{ gap: spacing.xs }}>
       <Text style={font.label}>{label}</Text>
-      <TextInput
-        placeholderTextColor={colors.borderStrong}
-        selectionColor={colors.primary}
-        cursorColor={colors.primary}
-        style={[styles.input, error && { borderColor: colors.accent }, style]}
-        accessibilityLabel={label}
-        {...rest}
-      />
+      <View style={styles.inputRow}>
+        <TextInput
+          ref={inputRef}
+          placeholderTextColor={colors.borderStrong}
+          selectionColor={colors.primary}
+          cursorColor={colors.primary}
+          style={[
+            styles.input,
+            isPassword && styles.inputWithToggle,
+            error && { borderColor: colors.accent },
+            style,
+          ]}
+          accessibilityLabel={label}
+          secureTextEntry={isPassword && hidden}
+          autoCapitalize={isPassword ? 'none' : undefined}
+          autoCorrect={isPassword ? false : undefined}
+          {...rest}
+        />
+        {isPassword ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={hidden ? 'Mostrar senha' : 'Ocultar senha'}
+            onPress={toggle}
+            hitSlop={4}
+            style={({ pressed }) => [styles.eye, pressed && { opacity: 0.6 }]}>
+            <Icon name={hidden ? 'eye' : 'eyeSlash'} size={20} color={colors.textSecondary} />
+          </Pressable>
+        ) : null}
+      </View>
       {error ? <Text style={styles.error}>{error}</Text> : null}
     </View>
   );
@@ -212,6 +250,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     fontSize: 16,
     fontFamily: fonts.body,
+  },
+  inputRow: { justifyContent: 'center' },
+  inputWithToggle: { paddingRight: 48 },
+  // Área de toque de 44 pt, centralizada na altura do campo, colada à borda direita
+  eye: {
+    position: 'absolute',
+    right: 2,
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   error: { color: colors.accent, fontSize: 13 },
   link: { minHeight: 44, justifyContent: 'center' },
