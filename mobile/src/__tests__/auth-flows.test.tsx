@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
 import { CATALOG as mockCatalog } from '@/test-utils/catalog';
 
@@ -6,7 +6,16 @@ import ForgotPassword from '@/app/(auth)/forgot-password';
 import Login from '@/app/(auth)/login';
 import Register from '@/app/(auth)/register';
 import ResetPassword from '@/app/(auth)/reset-password';
-import { normalizeInstagram, registerBody, registerSchema, resetSchema } from '@/lib/auth-forms';
+import VerifyEmail from '@/app/(auth)/verify-email';
+import {
+  formatCountdown,
+  normalizeInstagram,
+  registerBody,
+  registerSchema,
+  resetSchema,
+  verifyEmailSchema,
+} from '@/lib/auth-forms';
+import { usePendingVerification } from '@/stores/pending-verification';
 
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
@@ -47,9 +56,26 @@ const AUTH = {
   user: { id: 'u1', email: 'ana@example.com', full_name: 'Ana Júlia', role: 'athlete', profile_completed: false },
 };
 
+const REGISTERED = {
+  detail: 'Enviamos um código',
+  email: 'ana@example.com',
+  verification_required: true,
+  resend_in_seconds: 60,
+  user: AUTH.user,
+  debug_code: '654321',
+};
+
+/** Resposta do openapi-fetch com status e cabeçalhos (para 403/429). */
+const reply = (status: number, headers: Record<string, string> = {}, body: unknown = {}) => ({
+  data: status < 300 ? body : undefined,
+  error: status >= 300 ? body : undefined,
+  response: { status, headers: new Headers(headers) },
+});
+
 beforeEach(() => {
   jest.clearAllMocks();
   mockParams = {};
+  usePendingVerification.getState().clear();
 });
 
 describe('validação dos formulários', () => {
@@ -172,6 +198,133 @@ describe('tela de login', () => {
   });
 });
 
+describe('login com e-mail não confirmado', () => {
+  it('leva para a tela do código pedindo um novo', async () => {
+    mockPost.mockResolvedValue(
+      reply(403, { 'X-Error-Code': 'email_not_verified' }, { detail: 'Confirme seu e-mail para entrar.' }),
+    );
+    await render(<Login />);
+    await fireEvent.changeText(screen.getByLabelText('E-mail'), ' ana@example.com ');
+    await fireEvent.changeText(screen.getByLabelText('Senha'), 'senha-forte-123');
+    await fireEvent.press(screen.getByRole('button', { name: 'Entrar' }));
+    await waitFor(() =>
+      expect(mockPush).toHaveBeenCalledWith({
+        pathname: '/verify-email',
+        params: { email: 'ana@example.com', send: '1' },
+      }),
+    );
+    expect(mockSignIn).not.toHaveBeenCalled();
+    expect(usePendingVerification.getState().password).toBe('senha-forte-123');
+  });
+
+  it('conta desativada (403 sem o código) mostra o erro', async () => {
+    mockPost.mockResolvedValue(reply(403, {}, { detail: 'Conta desativada' }));
+    await render(<Login />);
+    await fireEvent.changeText(screen.getByLabelText('E-mail'), 'ana@example.com');
+    await fireEvent.changeText(screen.getByLabelText('Senha'), 'senha-forte-123');
+    await fireEvent.press(screen.getByRole('button', { name: 'Entrar' }));
+    expect(await screen.findByText('Conta desativada')).toBeTruthy();
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+});
+
+describe('confirmação de e-mail', () => {
+  it('valida o código e formata a contagem', () => {
+    expect(verifyEmailSchema.safeParse({ code: '123456' }).success).toBe(true);
+    expect(verifyEmailSchema.safeParse({ code: '12345' }).success).toBe(false);
+    expect(formatCountdown(60)).toBe('1:00');
+    expect(formatCountdown(9)).toBe('0:09');
+    expect(formatCountdown(-3)).toBe('0:00');
+  });
+
+  it('confirma com o código e entra na conta', async () => {
+    mockParams = { email: 'ana@example.com', devCode: '654321', wait: '60' };
+    mockPost.mockResolvedValue({ data: AUTH });
+    await render(<VerifyEmail />);
+    expect(screen.getByTestId('dev-code')).toBeTruthy();
+    expect(screen.getByText(/ana@example.com/)).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText('Código de 6 números'), '654321');
+    await fireEvent.press(screen.getByRole('button', { name: 'Confirmar e-mail' }));
+    await waitFor(() => expect(mockSignIn).toHaveBeenCalledWith(AUTH));
+    expect(mockPost).toHaveBeenCalledWith('/api/v1/auth/verify-email', {
+      body: { email: 'ana@example.com', code: '654321' },
+    });
+  });
+
+  it('mostra erro de código inválido', async () => {
+    mockParams = { email: 'ana@example.com' };
+    mockPost.mockResolvedValue({ data: undefined, error: { detail: 'Código inválido ou expirado. Peça um novo código.' } });
+    await render(<VerifyEmail />);
+    await fireEvent.changeText(screen.getByLabelText('Código de 6 números'), '000000');
+    await fireEvent.press(screen.getByRole('button', { name: 'Confirmar e-mail' }));
+    expect(await screen.findByText('Código inválido ou expirado. Peça um novo código.')).toBeTruthy();
+    expect(mockSignIn).not.toHaveBeenCalled();
+  });
+
+  it('reenviar fica bloqueado por 60 s e libera depois', async () => {
+    jest.useFakeTimers();
+    try {
+      mockParams = { email: 'ana@example.com', wait: '60' };
+      mockPost.mockResolvedValue({ data: { detail: 'ok', resend_in_seconds: 60, debug_code: '111222' } });
+      await render(<VerifyEmail />);
+      const locked = screen.getByRole('button', { name: 'Reenviar código em 1:00' });
+      expect(locked.props.accessibilityState.disabled).toBe(true);
+      await act(async () => {
+        jest.advanceTimersByTime(61_000);
+      });
+      const button = screen.getByRole('button', { name: 'Reenviar código' });
+      expect(button.props.accessibilityState.disabled).toBe(false);
+      await fireEvent.press(button);
+      expect(mockPost).toHaveBeenCalledWith('/api/v1/auth/resend-verification', {
+        body: { email: 'ana@example.com' },
+      });
+      expect(await screen.findByText('111222')).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Reenviar código em 1:00' })).toBeTruthy();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('vindo do login pede um código ao abrir e respeita o Retry-After', async () => {
+    mockParams = { email: 'ana@example.com', send: '1' };
+    mockPost.mockResolvedValue(reply(429, { 'Retry-After': '42' }, { detail: 'Aguarde 42 s' }));
+    await render(<VerifyEmail />);
+    await waitFor(() =>
+      expect(mockPost).toHaveBeenCalledWith('/api/v1/auth/resend-verification', {
+        body: { email: 'ana@example.com' },
+      }),
+    );
+    expect(await screen.findByRole('button', { name: /Reenviar código em 0:4[12]/ })).toBeTruthy();
+    expect(mockPost).toHaveBeenCalledTimes(1);
+  });
+
+  it('corrige o e-mail digitado errado', async () => {
+    usePendingVerification.getState().set('ana@exmaple.com', 'senha-forte-123');
+    mockParams = { email: 'ana@exmaple.com', wait: '60' };
+    mockPost.mockResolvedValue({ data: { ...REGISTERED, debug_code: '999888' } });
+    await render(<VerifyEmail />);
+    await fireEvent.press(screen.getByRole('link', { name: 'Corrigir e-mail' }));
+    await fireEvent.changeText(screen.getByLabelText('E-mail correto'), 'ana@example.com');
+    await fireEvent.press(screen.getByRole('button', { name: 'Enviar código para este e-mail' }));
+    await waitFor(() =>
+      expect(mockPost).toHaveBeenCalledWith('/api/v1/auth/change-email', {
+        body: { email: 'ana@exmaple.com', password: 'senha-forte-123', new_email: 'ana@example.com' },
+      }),
+    );
+    expect(await screen.findByText('999888')).toBeTruthy();
+    expect(screen.getByText('E-mail corrigido. Enviamos um código novo para ele.')).toBeTruthy();
+    expect(usePendingVerification.getState().email).toBe('ana@example.com');
+  });
+
+  it('volta para o login', async () => {
+    mockParams = { email: 'ana@example.com' };
+    await render(<VerifyEmail />);
+    expect(screen.queryByRole('link', { name: 'Corrigir e-mail' })).toBeNull(); // sem senha na memória
+    await fireEvent.press(screen.getByRole('link', { name: 'Voltar para o login' }));
+    expect(mockReplace).toHaveBeenCalledWith('/login');
+  });
+});
+
 describe('cadastro', () => {
   const fillAccess = async () => {
     await fireEvent.changeText(screen.getByLabelText('E-mail'), 'ana@example.com');
@@ -188,8 +341,8 @@ describe('cadastro', () => {
     await fireEvent.press(screen.getByRole('button', { name: rank }));
   };
 
-  it('atleta escolhe a academia que frequenta e já entra', async () => {
-    mockPost.mockResolvedValue({ data: AUTH });
+  it('atleta escolhe a academia que frequenta e vai confirmar o e-mail', async () => {
+    mockPost.mockResolvedValue({ data: REGISTERED });
     await render(<Register />);
     await fillAthlete();
     const gymField = screen.getByLabelText('Academia que frequenta (opcional)');
@@ -199,7 +352,15 @@ describe('cadastro', () => {
     expect(screen.getByLabelText('Academia vinculada: Leão BJJ')).toBeTruthy();
     await fillAccess();
     await fireEvent.press(screen.getByRole('button', { name: 'Criar conta' }));
-    await waitFor(() => expect(mockSignIn).toHaveBeenCalledWith(AUTH));
+    await waitFor(() =>
+      expect(mockReplace).toHaveBeenCalledWith({
+        pathname: '/verify-email',
+        params: { email: 'ana@example.com', wait: '60', devCode: '654321' },
+      }),
+    );
+    // sem sessão até confirmar; a senha fica só na memória para corrigir o e-mail
+    expect(mockSignIn).not.toHaveBeenCalled();
+    expect(usePendingVerification.getState()).toMatchObject({ email: 'ana@example.com', password: 'senha-forte-123' });
     expect(mockPost).toHaveBeenCalledWith('/api/v1/auth/register', {
       body: {
         role: 'athlete',
@@ -262,18 +423,18 @@ describe('cadastro', () => {
   });
 
   it('atleta adulto envia faixa com graus', async () => {
-    mockPost.mockResolvedValue({ data: AUTH });
+    mockPost.mockResolvedValue({ data: REGISTERED });
     await render(<Register />);
     await fillAthlete('20051995', 'Jiu-Jitsu', 'Marrom');
     await fireEvent.press(screen.getByRole('button', { name: '3' }));
     await fillAccess();
     await fireEvent.press(screen.getByRole('button', { name: 'Criar conta' }));
-    await waitFor(() => expect(mockSignIn).toHaveBeenCalled());
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith(expect.objectContaining({ pathname: '/verify-email' })));
     expect(mockPost.mock.calls[0][1].body).toMatchObject({ modality: { modality_id: 1, rank_id: 4, degree: 3 }, sex: 'female' });
   });
 
   it('academia troca "Nome completo" por "Nome da Academia" e envia endereço, modalidades e Instagram', async () => {
-    mockPost.mockResolvedValue({ data: { ...AUTH, user: { ...AUTH.user, role: 'gym' } } });
+    mockPost.mockResolvedValue({ data: { ...REGISTERED, user: { ...AUTH.user, role: 'gym' } } });
     await render(<Register />);
     await fireEvent.press(screen.getByRole('radio', { name: 'Academia / Organizador' }));
     expect(screen.queryByLabelText('Nome completo')).toBeNull();
@@ -295,7 +456,7 @@ describe('cadastro', () => {
     await fireEvent.changeText(screen.getByLabelText('Chave Pix da academia (opcional)'), ' pix@leao.com ');
     await fillAccess();
     await fireEvent.press(screen.getByRole('button', { name: 'Criar conta' }));
-    await waitFor(() => expect(mockSignIn).toHaveBeenCalled());
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith(expect.objectContaining({ pathname: '/verify-email' })));
     expect(mockPost).toHaveBeenCalledWith('/api/v1/auth/register', {
       body: {
         role: 'gym',

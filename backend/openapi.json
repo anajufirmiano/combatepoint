@@ -12,6 +12,7 @@
           "auth"
         ],
         "summary": "Register",
+        "description": "Cria a conta e envia um código de 6 dígitos para o e-mail. Os tokens saem no\n`/auth/verify-email`.",
         "operationId": "register_api_v1_auth_register_post",
         "requestBody": {
           "content": {
@@ -29,7 +30,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AuthOut"
+                  "$ref": "#/components/schemas/RegisterOut"
                 }
               }
             }
@@ -74,6 +75,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Conta desativada ou e-mail não confirmado (cabeçalho `X-Error-Code: email_not_verified`: o app abre a tela do código)"
           },
           "422": {
             "description": "Validation Error",
@@ -230,6 +234,132 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AuthOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/verify-email": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Verify Email",
+        "description": "Confirma o e-mail com o código de 6 dígitos e devolve a sessão.",
+        "operationId": "verify_email_api_v1_auth_verify_email_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyEmailIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/resend-verification": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Resend Verification",
+        "description": "Manda um código novo (um por minuto; 429 com Retry-After antes disso).",
+        "operationId": "resend_verification_api_v1_auth_resend_verification_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResendVerificationIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResendVerificationOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/change-email": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Change Email",
+        "description": "Corrige o e-mail de uma conta ainda não confirmada e manda o código para o novo.",
+        "operationId": "change_email_api_v1_auth_change_email_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeEmailIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisterOut"
                 }
               }
             }
@@ -4871,6 +5001,32 @@
         ],
         "title": "BlockOut"
       },
+      "ChangeEmailIn": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "title": "Email"
+          },
+          "password": {
+            "type": "string",
+            "title": "Password"
+          },
+          "new_email": {
+            "type": "string",
+            "format": "email",
+            "title": "New Email"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email",
+          "password",
+          "new_email"
+        ],
+        "title": "ChangeEmailIn",
+        "description": "Corrige o e-mail digitado errado no cadastro (só antes de confirmar)."
+      },
       "CheckInIn": {
         "properties": {
           "method": {
@@ -8638,6 +8794,51 @@
         "title": "RegisterIn",
         "description": "Cadastro por perfil.\n\n- Atleta: nome, data de nascimento, sexo e modalidade com graduação, nesta\n  ordem no app; academia que frequenta opcional (`home_gym_id` de uma\n  academia cadastrada ou `home_gym_name` digitado). O perfil de atleta\n  nasce junto com a conta.\n- Academia / Organizador: `gym` obrigatório (nome, endereço, ponto no mapa,\n  modalidades e Instagram); o nome da academia vira o nome da conta."
       },
+      "RegisterOut": {
+        "properties": {
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "title": "Email"
+          },
+          "verification_required": {
+            "type": "boolean",
+            "title": "Verification Required",
+            "default": true
+          },
+          "resend_in_seconds": {
+            "type": "integer",
+            "title": "Resend In Seconds"
+          },
+          "user": {
+            "$ref": "#/components/schemas/UserOut"
+          },
+          "debug_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Debug Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail",
+          "email",
+          "resend_in_seconds",
+          "user"
+        ],
+        "title": "RegisterOut",
+        "description": "Conta criada, mas a sessão só sai depois de confirmar o e-mail com o código."
+      },
       "ReportIn": {
         "properties": {
           "target_type": {
@@ -8697,6 +8898,49 @@
           "user"
         ],
         "title": "ReportTargetType"
+      },
+      "ResendVerificationIn": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "title": "Email"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "title": "ResendVerificationIn"
+      },
+      "ResendVerificationOut": {
+        "properties": {
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          },
+          "resend_in_seconds": {
+            "type": "integer",
+            "title": "Resend In Seconds"
+          },
+          "debug_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Debug Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail",
+          "resend_in_seconds"
+        ],
+        "title": "ResendVerificationOut"
       },
       "ResetPasswordIn": {
         "properties": {
@@ -9007,6 +9251,26 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "VerifyEmailIn": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "title": "Email"
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^\\d{6}$",
+            "title": "Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email",
+          "code"
+        ],
+        "title": "VerifyEmailIn"
       },
       "VisitorFee": {
         "type": "string",

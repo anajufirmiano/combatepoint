@@ -13,7 +13,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Register */
+        /**
+         * Register
+         * @description Cria a conta e envia um código de 6 dígitos para o e-mail. Os tokens saem no
+         *     `/auth/verify-email`.
+         */
         post: operations["register_api_v1_auth_register_post"];
         delete?: never;
         options?: never;
@@ -106,6 +110,66 @@ export interface paths {
          * @description Define a nova senha com o código recebido e devolve uma sessão nova.
          */
         post: operations["reset_password_api_v1_auth_password_reset_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/verify-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify Email
+         * @description Confirma o e-mail com o código de 6 dígitos e devolve a sessão.
+         */
+        post: operations["verify_email_api_v1_auth_verify_email_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/resend-verification": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resend Verification
+         * @description Manda um código novo (um por minuto; 429 com Retry-After antes disso).
+         */
+        post: operations["resend_verification_api_v1_auth_resend_verification_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/change-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change Email
+         * @description Corrige o e-mail de uma conta ainda não confirmada e manda o código para o novo.
+         */
+        post: operations["change_email_api_v1_auth_change_email_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1293,6 +1357,24 @@ export interface components {
              */
             created_at: string;
         };
+        /**
+         * ChangeEmailIn
+         * @description Corrige o e-mail digitado errado no cadastro (só antes de confirmar).
+         */
+        ChangeEmailIn: {
+            /**
+             * Email
+             * Format: email
+             */
+            email: string;
+            /** Password */
+            password: string;
+            /**
+             * New Email
+             * Format: email
+             */
+            new_email: string;
+        };
         /** CheckInIn */
         CheckInIn: {
             /**
@@ -2457,6 +2539,29 @@ export interface components {
             /** Guardian Consent */
             guardian_consent?: boolean | null;
         };
+        /**
+         * RegisterOut
+         * @description Conta criada, mas a sessão só sai depois de confirmar o e-mail com o código.
+         */
+        RegisterOut: {
+            /** Detail */
+            detail: string;
+            /**
+             * Email
+             * Format: email
+             */
+            email: string;
+            /**
+             * Verification Required
+             * @default true
+             */
+            verification_required: boolean;
+            /** Resend In Seconds */
+            resend_in_seconds: number;
+            user: components["schemas"]["UserOut"];
+            /** Debug Code */
+            debug_code?: string | null;
+        };
         /** ReportIn */
         ReportIn: {
             target_type: components["schemas"]["ReportTargetType"];
@@ -2488,6 +2593,23 @@ export interface components {
          * @enum {string}
          */
         ReportTargetType: "photo" | "gym" | "event" | "user";
+        /** ResendVerificationIn */
+        ResendVerificationIn: {
+            /**
+             * Email
+             * Format: email
+             */
+            email: string;
+        };
+        /** ResendVerificationOut */
+        ResendVerificationOut: {
+            /** Detail */
+            detail: string;
+            /** Resend In Seconds */
+            resend_in_seconds: number;
+            /** Debug Code */
+            debug_code?: string | null;
+        };
         /** ResetPasswordIn */
         ResetPasswordIn: {
             /**
@@ -2615,6 +2737,16 @@ export interface components {
             /** Context */
             ctx?: Record<string, never>;
         };
+        /** VerifyEmailIn */
+        VerifyEmailIn: {
+            /**
+             * Email
+             * Format: email
+             */
+            email: string;
+            /** Code */
+            code: string;
+        };
         /**
          * VisitorFee
          * @description Taxa de visitante da academia (open mat).
@@ -2661,7 +2793,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AuthOut"];
+                    "application/json": components["schemas"]["RegisterOut"];
                 };
             };
             /** @description Validation Error */
@@ -2696,6 +2828,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AuthOut"];
                 };
+            };
+            /** @description Conta desativada ou e-mail não confirmado (cabeçalho `X-Error-Code: email_not_verified`: o app abre a tela do código) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -2825,6 +2964,105 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuthOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    verify_email_api_v1_auth_verify_email_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VerifyEmailIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resend_verification_api_v1_auth_resend_verification_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResendVerificationIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResendVerificationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_email_api_v1_auth_change_email_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeEmailIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterOut"];
                 };
             };
             /** @description Validation Error */

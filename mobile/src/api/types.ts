@@ -4,6 +4,7 @@ type S = components['schemas'];
 
 export type UserOut = S['UserOut'];
 export type AuthOut = S['AuthOut'];
+export type RegisterOut = S['RegisterOut'];
 export type TokenPair = S['TokenPair'];
 export type Modality = S['ModalityOut'];
 export type ModalityBrief = S['ModalityBrief'];

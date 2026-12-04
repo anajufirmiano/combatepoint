@@ -8,13 +8,20 @@ from app.models.gym import FavoriteGym, Gym, gym_modalities
 from app.models.media import GalleryPhoto, MediaAsset
 from app.models.moderation import ContentReport, UserBlock
 from app.models.notification import Notification, NotificationArea
-from app.models.user import PasswordResetCode, PushDevice, RefreshToken, User
+from app.models.user import (
+    EmailVerificationCode,
+    PasswordResetCode,
+    PushDevice,
+    RefreshToken,
+    User,
+)
 
 __all__ = [
     "AthleteModality",
     "AthleteProfile",
     "Attendance",
     "ContentReport",
+    "EmailVerificationCode",
     "EquipmentItem",
     "Event",
     "EventEquipment",

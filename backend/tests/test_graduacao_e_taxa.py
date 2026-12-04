@@ -3,7 +3,15 @@ from datetime import date
 import pytest
 
 from app.services.grading import age_on
-from tests.conftest import PROFILE, auth, create_event, create_gym, register, signup_gym
+from tests.conftest import (
+    PROFILE,
+    auth,
+    create_event,
+    create_gym,
+    register,
+    signup_gym,
+    verify,
+)
 
 REGISTER = "/api/v1/auth/register"
 
@@ -122,7 +130,8 @@ async def test_athlete_signup_creates_full_profile(client):
     r = await client.post(REGISTER, json=body)
     assert r.status_code == 201, r.text
     assert r.json()["user"]["profile_completed"] is True
-    profile = (await client.get("/api/v1/me/athlete-profile", headers=auth(r.json()))).json()
+    session = await verify(client, r.json())
+    profile = (await client.get("/api/v1/me/athlete-profile", headers=auth(session))).json()
     assert profile["full_name"] == "Atleta Novo"
     assert profile["sex"] == "female"
     assert profile["age"] == 30

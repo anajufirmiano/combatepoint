@@ -151,7 +151,8 @@ docker compose --env-file backend/.env.prod -f docker-compose.prod.yml up -d --b
   do Docker: o banco não é acessível de fora.
 - A API roda as migrações (`alembic upgrade head`) a cada subida.
 - Volumes persistentes: `pgdata` (banco) e `uploads` (fotos). Inclua os dois no backup.
-- `PASSWORD_RESET_DEBUG=false` sempre em produção; o código de redefinição de senha vai só por e-mail.
+- `PASSWORD_RESET_DEBUG=false` sempre em produção; os códigos de redefinição de senha e de confirmação do e-mail vão só por e-mail.
+- `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_STARTTLS` e `MAIL_FROM` preenchidos: sem SMTP ninguém confirma o e-mail do cadastro e a conta nova não entra.
 
 Backup do banco (guarde fora do repositório; `*.sql` está no `.gitignore`):
 
@@ -176,7 +177,7 @@ fica em `<volume>/<tabela>/<tabela>.parquet`, é sobrescrito a cada execução e
 | `photo_wall/` | mural de fotos |
 | `modalities/`, `modality_ranks/` | catálogos |
 
-Nunca saem do banco: senhas, refresh tokens, códigos de redefinição, tokens de push, código do
+Nunca saem do banco: senhas, refresh tokens, códigos de redefinição e de confirmação de e-mail, tokens de push, código do
 QR de check-in, chave Pix e e-mail dos usuários.
 
 Configuração (`backend/.env` ou `backend/.env.prod`):
@@ -221,7 +222,7 @@ No Databricks: `SELECT * FROM read_files('/Volumes/workspace/combatepoint/landin
 
 | Área | Endpoints (`/api/v1`) |
 |---|---|
-| Autenticação | `POST /auth/register` (nome, e-mail, senha, perfil), `/auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/password/forgot` e `/auth/password/reset` (código de 6 números por e-mail; sem SMTP vai para o log, e com `PASSWORD_RESET_DEBUG=true` volta na resposta) |
+| Autenticação | `POST /auth/register` (nome, e-mail, senha, perfil), `/auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/password/forgot` e `/auth/password/reset` (código de 6 números por e-mail; sem SMTP vai para o log fora de produção, e com `PASSWORD_RESET_DEBUG=true` volta na resposta). Confirmação do e-mail: o cadastro manda um código de 6 números (vale 15 min, 5 tentativas) e só `/auth/verify-email` devolve a sessão; `/auth/resend-verification` reenvia (1 por minuto, 429 com `Retry-After`) e `/auth/change-email` corrige o e-mail antes da confirmação. Login com e-mail não confirmado responde 403 com `X-Error-Code: email_not_verified`. Contas criadas antes da migração 0009 já ficam confirmadas |
 | Conta | `GET /me`, `GET/PUT /me/athlete-profile`, `GET /me/gyms` |
 | Catálogos | `GET /catalog/modalities` (com graduações), `GET /catalog/equipment` |
 | Atletas | `GET /athletes/{id}` |

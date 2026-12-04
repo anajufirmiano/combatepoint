@@ -15,25 +15,40 @@ from app.core.security import (
     new_refresh_token,
     verify_password,
 )
-from app.models import AthleteProfile, Gym, PasswordResetCode, RefreshToken, User
+from app.models import (
+    AthleteProfile,
+    EmailVerificationCode,
+    Gym,
+    PasswordResetCode,
+    RefreshToken,
+    User,
+)
 from app.models.enums import UserRole
 from app.schemas.auth import (
     AcceptTermsIn,
     AuthOut,
+    ChangeEmailIn,
     ForgotPasswordIn,
     ForgotPasswordOut,
     HomeGymIn,
     LoginIn,
     RegisterIn,
+    RegisterOut,
+    ResendVerificationIn,
+    ResendVerificationOut,
     ResetPasswordIn,
     TokenPair,
     UserOut,
+    VerifyEmailIn,
     is_minor,
 )
 from app.services import athletes, grading, gyms
 from app.services.mailer import send_email
 
 _DUMMY_HASH = hash_password("combatepoint-senha-inexistente")
+
+EMAIL_NOT_VERIFIED_CODE = "email_not_verified"
+EMAIL_NOT_VERIFIED = "Confirme seu e-mail para entrar. Digite o código de 6 dígitos que enviamos."
 
 
 async def profile_completed(db: AsyncSession, user: User) -> bool:
@@ -115,7 +130,7 @@ async def _issue_tokens(db: AsyncSession, user: User) -> TokenPair:
     )
 
 
-async def register(db: AsyncSession, data: RegisterIn) -> AuthOut:
+async def register(db: AsyncSession, data: RegisterIn) -> RegisterOut:
     taken = await db.scalar(select(exists().where(User.email == data.email)))
     if taken:
         raise HTTPException(status.HTTP_409_CONFLICT, "E-mail já cadastrado")
@@ -150,9 +165,16 @@ async def register(db: AsyncSession, data: RegisterIn) -> AuthOut:
                 modalities=athletes.modality_rows([data.modality]),
             )
         )
-    tokens = await _issue_tokens(db, user)
     await db.commit()
-    return AuthOut(**tokens.model_dump(), user=await user_out(db, user))
+    # A sessão só sai depois de confirmar o e-mail com o código
+    code = await _send_verification_code(db, user)
+    return RegisterOut(
+        detail=f"Enviamos um código de 6 dígitos para {user.email}. Digite-o para ativar a conta.",
+        email=user.email,
+        resend_in_seconds=settings.email_verification_resend_seconds,
+        user=await user_out(db, user),
+        debug_code=code if settings.password_reset_debug else None,
+    )
 
 
 async def login(db: AsyncSession, data: LoginIn) -> AuthOut:
@@ -163,6 +185,13 @@ async def login(db: AsyncSession, data: LoginIn) -> AuthOut:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "E-mail ou senha inválidos")
     if not user.is_active:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Conta desativada")
+    if not user.email_verified:
+        # Senha certa, mas e-mail não confirmado: o app abre a tela do código
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            EMAIL_NOT_VERIFIED,
+            headers={"X-Error-Code": EMAIL_NOT_VERIFIED_CODE},
+        )
     user.last_login_at = datetime.now(UTC)
     tokens = await _issue_tokens(db, user)
     await db.commit()
@@ -291,6 +320,8 @@ async def reset_password(db: AsyncSession, data: ResetPasswordIn) -> AuthOut:
         await db.commit()
         raise invalid
     reset.used_at = now
+    # Quem recebeu o código no e-mail provou que o e-mail é dele
+    user.email_verified = True
     user.password_hash = hash_password(data.new_password)
     user.last_login_at = now
     await db.execute(
@@ -301,3 +332,131 @@ async def reset_password(db: AsyncSession, data: ResetPasswordIn) -> AuthOut:
     tokens = await _issue_tokens(db, user)
     await db.commit()
     return AuthOut(**tokens.model_dump(), user=await user_out(db, user))
+
+
+# --- Confirmação de e-mail ----------------------------------------------------
+
+RESEND_DETAIL = "Se houver uma conta aguardando confirmação, enviamos um código novo por e-mail."
+
+
+async def _last_verification(db: AsyncSession, user: User) -> EmailVerificationCode | None:
+    return await db.scalar(
+        select(EmailVerificationCode)
+        .where(EmailVerificationCode.user_id == user.id)
+        .order_by(EmailVerificationCode.created_at.desc())
+        .limit(1)
+    )
+
+
+def _cooldown_left(last: EmailVerificationCode | None, now: datetime) -> int:
+    if last is None:
+        return 0
+    elapsed = (now - last.created_at).total_seconds()
+    return max(0, int(settings.email_verification_resend_seconds - elapsed + 0.999))
+
+
+async def _send_verification_code(db: AsyncSession, user: User) -> str:
+    """Gera um código novo (invalida os anteriores), grava só o HMAC e manda por e-mail."""
+    now = datetime.now(UTC)
+    await db.execute(
+        update(EmailVerificationCode)
+        .where(EmailVerificationCode.user_id == user.id, EmailVerificationCode.used_at.is_(None))
+        .values(used_at=now)
+    )
+    code = f"{secrets.randbelow(1_000_000):06d}"
+    db.add(
+        EmailVerificationCode(
+            user_id=user.id,
+            code_hash=_code_hash(user.id, code),
+            expires_at=now + timedelta(minutes=settings.email_verification_ttl_minutes),
+        )
+    )
+    await db.commit()
+    first_name = user.full_name.split()[0] if user.full_name else ""
+    await send_email(
+        user.email,
+        "Seu código para confirmar o e-mail no CombatePoint",
+        f"Olá{', ' + first_name if first_name else ''}!\n\n"
+        f"Seu código de confirmação é {code}. "
+        f"Ele vale por {settings.email_verification_ttl_minutes} minutos.\n\n"
+        "Se você não criou uma conta no CombatePoint, ignore este e-mail.",
+    )
+    return code
+
+
+async def resend_verification(
+    db: AsyncSession, data: ResendVerificationIn
+) -> ResendVerificationOut:
+    """Manda um código novo, no máximo um por minuto. Não revela se a conta existe."""
+    wait = settings.email_verification_resend_seconds
+    out = ResendVerificationOut(detail=RESEND_DETAIL, resend_in_seconds=wait)
+    user = await db.scalar(select(User).where(User.email == data.email))
+    if user is None or not user.is_active or user.email_verified:
+        return out
+    left = _cooldown_left(await _last_verification(db, user), datetime.now(UTC))
+    if left > 0:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            f"Aguarde {left} s para pedir outro código.",
+            headers={"Retry-After": str(left)},
+        )
+    code = await _send_verification_code(db, user)
+    if settings.password_reset_debug:
+        out.debug_code = code
+    return out
+
+
+async def verify_email(db: AsyncSession, data: VerifyEmailIn) -> AuthOut:
+    """Confere o código, marca o e-mail como confirmado e já entra na conta."""
+    invalid = HTTPException(status.HTTP_400_BAD_REQUEST, INVALID_CODE)
+    user = await db.scalar(select(User).where(User.email == data.email))
+    if user is None or not user.is_active or user.email_verified:
+        raise invalid
+    now = datetime.now(UTC)
+    pending = await db.scalar(
+        select(EmailVerificationCode)
+        .where(
+            EmailVerificationCode.user_id == user.id,
+            EmailVerificationCode.used_at.is_(None),
+            EmailVerificationCode.expires_at > now,
+        )
+        .order_by(EmailVerificationCode.created_at.desc())
+        .limit(1)
+        .with_for_update()
+    )
+    if pending is None or pending.attempts >= settings.email_verification_max_attempts:
+        raise invalid
+    if not hmac.compare_digest(pending.code_hash, _code_hash(user.id, data.code)):
+        pending.attempts += 1
+        await db.commit()
+        raise invalid
+    pending.used_at = now
+    user.email_verified = True
+    user.last_login_at = now
+    tokens = await _issue_tokens(db, user)
+    await db.commit()
+    return AuthOut(**tokens.model_dump(), user=await user_out(db, user))
+
+
+async def change_email(db: AsyncSession, data: ChangeEmailIn) -> RegisterOut:
+    """Corrige o e-mail de uma conta ainda não confirmada e manda o código para o novo."""
+    user = await db.scalar(select(User).where(User.email == data.email))
+    ok = verify_password(data.password, user.password_hash if user else _DUMMY_HASH)
+    if user is None or not ok or not user.is_active:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "E-mail ou senha inválidos")
+    if user.email_verified:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Este e-mail já foi confirmado")
+    if data.new_email.lower() != user.email.lower():
+        taken = await db.scalar(select(exists().where(User.email == data.new_email)))
+        if taken:
+            raise HTTPException(status.HTTP_409_CONFLICT, "E-mail já cadastrado")
+        user.email = data.new_email
+        await db.commit()
+    code = await _send_verification_code(db, user)
+    return RegisterOut(
+        detail=f"Enviamos um código de 6 dígitos para {user.email}.",
+        email=user.email,
+        resend_in_seconds=settings.email_verification_resend_seconds,
+        user=await user_out(db, user),
+        debug_code=code if settings.password_reset_debug else None,
+    )

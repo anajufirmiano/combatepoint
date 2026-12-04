@@ -24,6 +24,10 @@ class User(UUIDPkMixin, TimestampMixin, Base):
     role: Mapped[UserRole] = mapped_column(pg_enum(UserRole, "user_role"), nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Confirmação do e-mail por código de 6 dígitos: sem ela o login não libera sessão
+    email_verified: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default="false", nullable=False
+    )
     # LGPD: prova do aceite dos Termos/Política (versão e quando) e, para menores
     # de 18, de que o responsável legal autorizou o cadastro (art. 14).
     terms_version: Mapped[str | None] = mapped_column(Text)
@@ -53,6 +57,20 @@ class PasswordResetCode(UUIDPkMixin, CreatedAtMixin, Base):
     """Código de 6 dígitos para redefinir a senha. Guardamos só o HMAC do código."""
 
     __tablename__ = "password_reset_codes"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    code_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    attempts: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
+
+
+class EmailVerificationCode(UUIDPkMixin, CreatedAtMixin, Base):
+    """Código de 6 dígitos para confirmar o e-mail do cadastro. Guardamos só o HMAC."""
+
+    __tablename__ = "email_verification_codes"
 
     user_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False

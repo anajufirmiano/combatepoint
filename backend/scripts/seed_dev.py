@@ -147,7 +147,10 @@ async def main() -> None:
             return
         for spec in GYMS:
             owner = User(
-                email=spec["email"], password_hash=hash_password(PASSWORD), role=UserRole.GYM
+                email=spec["email"],
+                password_hash=hash_password(PASSWORD),
+                role=UserRole.GYM,
+                email_verified=True,
             )
             db.add(owner)
             await db.commit()
@@ -161,6 +164,7 @@ async def main() -> None:
             full_name="Atleta Demo",
             password_hash=hash_password(PASSWORD),
             role=UserRole.ATHLETE,
+            email_verified=True,
         )
         db.add(athlete)
         await db.commit()

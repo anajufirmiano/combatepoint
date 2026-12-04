@@ -148,3 +148,40 @@ class UserOut(BaseModel):
 
 class AuthOut(TokenPair):
     user: UserOut
+
+
+class RegisterOut(BaseModel):
+    """Conta criada, mas a sessão só sai depois de confirmar o e-mail com o código."""
+
+    detail: str
+    email: EmailStr
+    verification_required: bool = True
+    # Segundos até poder pedir outro código
+    resend_in_seconds: int
+    user: UserOut
+    # Só aparece com PASSWORD_RESET_DEBUG=true (desenvolvimento sem SMTP)
+    debug_code: str | None = None
+
+
+class VerifyEmailIn(BaseModel):
+    email: EmailStr
+    code: str = Field(pattern=r"^\d{6}$")
+
+
+class ResendVerificationIn(BaseModel):
+    email: EmailStr
+
+
+class ResendVerificationOut(BaseModel):
+    detail: str
+    resend_in_seconds: int
+    # Só aparece com PASSWORD_RESET_DEBUG=true (desenvolvimento sem SMTP)
+    debug_code: str | None = None
+
+
+class ChangeEmailIn(BaseModel):
+    """Corrige o e-mail digitado errado no cadastro (só antes de confirmar)."""
+
+    email: EmailStr
+    password: str
+    new_email: EmailStr

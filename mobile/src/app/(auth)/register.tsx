@@ -21,7 +21,7 @@ import { isMinor, type RegisterValues, registerBody, registerSchema } from '@/li
 import { ageFromText, athleteModalities, keepValidGraduation } from '@/lib/grading';
 import { EMPTY_VISITOR_FEE } from '@/lib/visitor-fee';
 import { colors, font, radius, spacing, tints } from '@/lib/theme';
-import { useSession } from '@/stores/session';
+import { usePendingVerification } from '@/stores/pending-verification';
 
 const ROLES: { value: RegisterValues['role']; title: string; text: string; icon: IconName }[] = [
   {
@@ -39,7 +39,7 @@ const ROLES: { value: RegisterValues['role']; title: string; text: string; icon:
 ];
 
 export default function Register() {
-  const signIn = useSession((s) => s.signIn);
+  const setPending = usePendingVerification((s) => s.set);
   const [error, setError] = useState<string | null>(null);
   const { control, handleSubmit, formState } = useForm<RegisterValues>({
     resolver: zodResolver(registerSchema),
@@ -77,7 +77,16 @@ export default function Register() {
       const body = registerBody(values, values.location ?? FALLBACK_LOCATION);
       const { data, error: apiError } = await api.POST('/api/v1/auth/register', { body });
       if (!data) throw apiError;
-      await signIn(data); // conta criada já entra; o layout leva para o onboarding
+      // Conta criada: a sessão só sai depois de confirmar o e-mail com o código
+      setPending(data.email, values.password);
+      router.replace({
+        pathname: '/verify-email',
+        params: {
+          email: data.email,
+          wait: String(data.resend_in_seconds),
+          ...(data.debug_code ? { devCode: data.debug_code } : {}),
+        },
+      });
     } catch (e) {
       setError(errorMessage(e));
     }

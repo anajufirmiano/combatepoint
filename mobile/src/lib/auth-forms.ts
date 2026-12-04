@@ -149,3 +149,29 @@ export const resetSchema = z
   })
   .refine((v) => v.password === v.confirm, { path: ['confirm'], message: 'As senhas não conferem' });
 export type ResetValues = z.infer<typeof resetSchema>;
+
+export const verifyEmailSchema = z.object({
+  code: z.string().trim().regex(/^\d{6}$/, 'O código tem 6 números'),
+});
+export type VerifyEmailValues = z.infer<typeof verifyEmailSchema>;
+
+export const changeEmailSchema = z.object({ email: emailSchema });
+export type ChangeEmailValues = z.infer<typeof changeEmailSchema>;
+
+/** 42 -> "0:42", 60 -> "1:00" (contagem para reenviar o código). */
+export function formatCountdown(seconds: number): string {
+  const s = Math.max(0, Math.ceil(seconds));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+/** O login respondeu que a conta existe, a senha confere, mas o e-mail não foi confirmado. */
+export const EMAIL_NOT_VERIFIED = 'email_not_verified';
+export function isEmailNotVerified(response?: Response): boolean {
+  return response?.status === 403 && response.headers.get('x-error-code') === EMAIL_NOT_VERIFIED;
+}
+
+/** Segundos do cabeçalho Retry-After (429), com 60 s se vier vazio. */
+export function retryAfterSeconds(response?: Response, fallback = 60): number {
+  const value = Number(response?.headers.get('retry-after'));
+  return Number.isFinite(value) && value > 0 ? value : fallback;
+}

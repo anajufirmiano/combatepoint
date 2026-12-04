@@ -49,8 +49,14 @@ class Settings(BaseSettings):
     password_reset_ttl_minutes: int = 30
     password_reset_max_attempts: int = 5
     password_reset_resend_seconds: int = 60
-    # Só para desenvolvimento: devolve o código na resposta (nunca ligue em produção)
+    # Só para desenvolvimento: devolve o código (de senha e de confirmação de e-mail)
+    # na resposta da API. Nunca ligue em produção.
     password_reset_debug: bool = False
+
+    # Confirmação do e-mail no cadastro por código de 6 dígitos
+    email_verification_ttl_minutes: int = 15
+    email_verification_max_attempts: int = 5
+    email_verification_resend_seconds: int = 60
 
     # E-mail (SMTP). Sem SMTP_HOST, o e-mail é escrito no log da API.
     smtp_host: str | None = None

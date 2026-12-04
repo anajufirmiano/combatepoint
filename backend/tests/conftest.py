@@ -63,6 +63,14 @@ async def clean_tables(sessionmaker_):
     yield
 
 
+@pytest.fixture(autouse=True)
+def codes_in_responses(monkeypatch):
+    """Os testes leem o código de 6 dígitos na resposta (sem SMTP, como em dev)."""
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "password_reset_debug", True)
+
+
 @pytest.fixture
 async def db(sessionmaker_):
     async with sessionmaker_() as s:
@@ -126,6 +134,17 @@ async def register(client: AsyncClient, email: str, role: str, **extra) -> dict:
     payload.update(extra)
     r = await client.post("/api/v1/auth/register", json=payload)
     assert r.status_code == 201, r.text
+    return await verify(client, r.json())
+
+
+async def verify(client: AsyncClient, registered: dict) -> dict:
+    """Confirma o e-mail com o código devolvido no cadastro e devolve a sessão."""
+    assert registered["debug_code"], registered
+    r = await client.post(
+        "/api/v1/auth/verify-email",
+        json={"email": registered["email"], "code": registered["debug_code"]},
+    )
+    assert r.status_code == 200, r.text
     return r.json()
 
 
