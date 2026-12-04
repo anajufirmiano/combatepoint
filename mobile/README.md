@@ -62,17 +62,18 @@ src/
 ├── app/                 # rotas (Expo Router)
 │   ├── (auth)/          # boas-vindas, login, cadastro
 │   ├── onboarding.tsx   # perfil do atleta ou cadastro da academia, conforme o papel
-│   ├── (tabs)/          # abas nativas; cada papel vê as suas
+│   ├── (tabs)/          # barra com 5 abas; cada papel vê as suas
 │   │   ├── index.tsx    # mapa
 │   │   ├── agenda.tsx   # Hoje / Amanhã / Esta semana / Próximas
-│   │   ├── trainings.tsx, favorites.tsx   # só atleta
+│   │   ├── academias.tsx, ranking.tsx
 │   │   ├── dashboard.tsx                  # só academia
 │   │   └── profile.tsx
 │   ├── occurrence/[id].tsx   # detalhe do treino, rota, quem vai, Eu vou/Solicitar/Cancelar
 │   ├── attend/[id].tsx       # modal: checklist de equipamentos + mensagem
 │   ├── gym/[id].tsx          # perfil da academia + favoritar
 │   └── filters.tsx           # modal de filtros
-├── api/        # cliente tipado (openapi-fetch), hooks do React Query
+├── api/        # cliente tipado (openapi-fetch) com tempo limite, hooks do React Query,
+│               # catálogo de modalidades embutido (catalog.ts)
 ├── stores/     # sessão (refresh token no SecureStore) e filtros (zustand)
 ├── components/ # UI básica, cartão de treino, seletor de modalidades
 ├── hooks/      # localização

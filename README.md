@@ -1,28 +1,102 @@
 # CombatePoint
 
-> Nome oficial: **CombatePoint**, em caixa mista, com o símbolo **Tatame** (quatro tatames em giro ao redor de um quadrado âmbar). Identidade completa em [`docs/brand/BRAND_BOOK.md`](docs/brand/BRAND_BOOK.md). As pastas e identificadores internos (`combatspot`, `app.combatspot`) continuam com o nome antigo para não quebrar o Git nem a sessão de quem já instalou.
+**CombatePoint** é um app mobile (Android e iOS) para encontrar e divulgar **treinos livres de
+luta**: Open Mat, Sparring Aberto, Randori/Interclubes e Treino Conjunto, em Jiu-Jitsu, Luta Livre
+Esportiva, Judô, Wrestling, Muay Thai, Boxe, Taekwondo e MMA.
 
-App **mobile** (Android e iOS) para encontrar e divulgar treinos livres de luta: Open Mat,
-Sparring Aberto, Randori/Interclubes e Treino Conjunto, em Jiu-Jitsu, Luta-Livre Esportiva,
-Judô, Muay Thai, Boxe, Taekwondo, Wrestling e MMA. Não há versão web.
+- **Atletas** acham treinos no mapa e na agenda, confirmam presença ("Eu vou"), fazem check-in
+  por GPS ou QR code e postam fotos no mural.
+- **Academias** cadastram o espaço, publicam treinos (avulsos ou semanais), aprovam
+  participantes, mostram o QR de check-in e definem taxa de visitante.
+- Os dados (sem informações sensíveis) vão para o **Databricks** para análise.
+
+Identidade visual (símbolo **Tatame**, cores e tipografia): [`docs/brand/BRAND_BOOK.md`](docs/brand/BRAND_BOOK.md).
+Alguns identificadores internos ainda usam o nome antigo (`combatspot`) para não quebrar
+instalações e bancos existentes.
+
+## Arquitetura
 
 ```
-combatspot/
-├── backend/   # FastAPI + SQLAlchemy 2 (async) + GeoAlchemy2 + PostgreSQL/PostGIS
-└── mobile/    # Expo + TypeScript + Expo Router (iOS e Android)   → ver mobile/README.md
+ ┌──────────────────────┐   HTTPS / JSON    ┌───────────────────────┐   SQL    ┌──────────────────────┐
+ │  App mobile (Expo)   │ ────────────────► │   API FastAPI         │ ───────► │ PostgreSQL + PostGIS │
+ │  React Native + TS   │ ◄──────────────── │   (Docker, uvicorn)   │ ◄─────── │ (geografia, índices) │
+ └──────────────────────┘                   └───────────┬───────────┘          └──────────┬───────────┘
+        push (Expo) ◄── jobs do agendador ──────────────┘                                 │
+                                                                                          │ leitura
+                                               ┌──────────────────────────────┐           │
+                                               │ scripts/sync_databricks.py   │ ◄─────────┘
+                                               │ (.parquet por tabela)        │
+                                               └──────────────┬───────────────┘
+                                                              │ HTTPS (Files API)
+                                               ┌──────────────▼───────────────┐
+                                               │ Databricks · Unity Catalog   │
+                                               │ /Volumes/workspace/          │
+                                               │   combatepoint/landing/      │
+                                               └──────────────────────────────┘
 ```
 
-## Rodando o backend
+| Camada | Tecnologia |
+| --- | --- |
+| App | Expo SDK 58, React Native, TypeScript, Expo Router, React Query, Zustand, react-native-maps |
+| API | Python 3.13, FastAPI, SQLAlchemy 2 (async), GeoAlchemy2, Alembic, Pydantic, `uv` |
+| Banco | PostgreSQL 16 + PostGIS 3.4 (pontos em `geography`, índices GIST) |
+| Fotos | Disco local (`STORAGE_BACKEND=local`) ou S3 / Cloudflare R2 |
+| Dados | Exportação Parquet para um Volume do Unity Catalog (Databricks) |
+| Infra | Docker Compose; em produção, proxy reverso com HTTPS na frente da API |
 
-### Com Docker (recomendado)
+## Estrutura de pastas
+
+```
+combatepoint/
+├── backend/                  API (FastAPI) e tudo do servidor
+│   ├── app/                  código da API
+│   │   ├── api/v1/           rotas HTTP (/api/v1/...)
+│   │   ├── core/             configuração, segurança (JWT, senhas)
+│   │   ├── db/               conexão com o banco
+│   │   ├── models/           tabelas (SQLAlchemy)
+│   │   ├── schemas/          formatos de entrada e saída (Pydantic)
+│   │   ├── services/         regras de negócio (cadastro, treinos, check-in, fotos...)
+│   │   ├── repositories/     consultas mais complexas (busca geográfica)
+│   │   └── jobs/             tarefas agendadas (datas dos treinos, push)
+│   ├── alembic/              migrações do banco (versions/0001...0007)
+│   ├── scripts/              seed_dev.py (dados de exemplo) e sync_databricks.py (exportação)
+│   ├── tests/                testes automáticos (pytest, contra PostGIS de verdade)
+│   ├── Dockerfile            imagem da API (inclui as dependências do Databricks)
+│   ├── .env.example          modelo de configuração local
+│   └── .env.prod.example     modelo de configuração de produção
+├── mobile/                   app (Expo / React Native)  → detalhes em mobile/README.md
+│   ├── src/app/              telas (cada arquivo é uma rota)
+│   ├── src/components/       peças de interface reutilizáveis
+│   ├── src/api/              cliente da API, catálogo embutido, consultas (React Query)
+│   ├── src/lib/              funções de apoio (datas, formulários, mapa, push...)
+│   ├── src/stores/           estado global (sessão, filtros)
+│   ├── src/__tests__/        testes do app (jest)
+│   ├── assets/               ícones e splash
+│   └── scripts/              gerador de ícones
+├── deploy/                   configuração do proxy HTTPS (Caddyfile)
+├── docs/brand/               manual da marca e logos em SVG
+├── .github/workflows/        CI: testes do backend e do app a cada push
+├── docker-compose.yml        ambiente local (API + PostGIS)
+└── docker-compose.prod.yml   produção (API + PostGIS + proxy + exportação Databricks)
+```
+
+## Rodando localmente
+
+### Backend com Docker (recomendado)
 
 ```bash
-docker compose up --build   # API + PostGIS; fotos ficam em disco (STORAGE_BACKEND=local)
-# API em http://localhost:8000  ·  documentação interativa em http://localhost:8000/docs
-docker compose exec api python -m scripts.seed_dev   # academias e treinos de exemplo no RJ
+cp backend/.env.example backend/.env    # ajuste o que precisar (opcional)
+docker compose up -d --build            # API + PostGIS, migrações rodam ao subir
+docker compose exec api uv run python scripts/seed_dev.py   # academias e treinos de exemplo no RJ
 ```
 
-### Sem Docker (precisa de um PostgreSQL 16 com PostGIS rodando)
+API em `http://localhost:8000`, documentação interativa em `http://localhost:8000/docs`.
+O compose lê `backend/.env.example` e, por cima, o `backend/.env` (se existir).
+
+Contas do seed (senha `combatspot123`): `atleta@combatspot.dev` (atleta) e
+`copa@combatspot.dev`, `tijuca@combatspot.dev`, `barra@combatspot.dev` (academias).
+
+### Backend sem Docker (precisa de PostgreSQL 16 com PostGIS)
 
 ```bash
 cd backend
@@ -33,58 +107,85 @@ uv run python -m scripts.seed_dev
 uv run uvicorn app.main:app --reload
 ```
 
-Contas do seed (senha `combatspot123`): `atleta@combatspot.dev`, `copa@combatspot.dev`,
-`tijuca@combatspot.dev`, `barra@combatspot.dev`.
+### App mobile
+
+```bash
+cd mobile
+npm install
+npx expo start          # abra no Expo Go (Android) ou pela câmera (iPhone)
+```
+
+O endereço da API vem de `EXPO_PUBLIC_API_URL` (arquivo `mobile/.env`, fora do Git). Para a
+API local use o IP do computador na rede, por exemplo `http://192.168.0.10:8000` (`localhost`
+não funciona no celular; no emulador Android use `http://10.0.2.2:8000`). Se existir um
+`mobile/.env.local`, ele tem prioridade sobre o `.env`. Mais detalhes em [mobile/README.md](mobile/README.md).
+
+O cadastro já traz o catálogo de modalidades e graduações embutido (`mobile/src/api/catalog.ts`),
+e toda chamada à API tem tempo limite de 15 s: sem rede, o app mostra um erro em vez de ficar
+carregando para sempre.
 
 ### Testes
 
-Os testes rodam contra um PostGIS de verdade (as consultas geográficas não dá para simular).
-Eles criam o banco `combatspot_test` do zero e aplicam a migração a cada execução.
-
 ```bash
-cd backend
-uv run pytest            # usa TEST_DATABASE_URL, padrão: localhost:5432/combatspot_test
-uv run ruff check . && uv run ruff format --check .
+# Backend (cria o banco combatspot_test do zero a cada execução)
+docker compose exec -e TEST_DATABASE_URL=postgresql+asyncpg://combatspot:combatspot@db:5432/combatspot_test api uv run pytest -q
+cd backend && uv run ruff check . && uv run ruff format --check .
+
+# App
+cd mobile && npm run typecheck && npm run lint && npm test
 ```
+
+O GitHub Actions roda as duas suítes a cada push (`.github/workflows/`).
 
 ## Produção (VPS)
 
-Arquivos: `docker-compose.prod.yml`, `backend/.env.prod.example` e `deploy/Caddyfile`.
+Na VPS o projeto fica em `/opt/combatepoint`. Arquivos: `docker-compose.prod.yml`,
+`backend/.env.prod.example` e `deploy/Caddyfile`.
 
 ```bash
-cp backend/.env.prod.example backend/.env.prod   # preencha senha do banco, JWT, SMTP e domínio
+cp backend/.env.prod.example backend/.env.prod   # preencha banco, JWT, SMTP, domínio e Databricks
 docker compose --env-file backend/.env.prod -f docker-compose.prod.yml up -d --build
 ```
 
-- Só o Caddy publica portas (80 e 443) e emite o HTTPS do `API_DOMAIN` sozinho. O DNS do domínio precisa apontar para a VPS antes.
-- O Postgres/PostGIS e a API não publicam portas: o banco não é acessível de fora.
-- Volumes persistentes: `pgdata` (banco) e `uploads` (fotos, com `STORAGE_BACKEND=local`). Inclua os dois no backup.
+- Só o proxy HTTPS publica portas (80 e 443). O Postgres/PostGIS e a API ficam na rede interna
+  do Docker: o banco não é acessível de fora.
 - A API roda as migrações (`alembic upgrade head`) a cada subida.
-- `PASSWORD_RESET_DEBUG=false` sempre em produção; o código de redefinição vai só por e-mail (SMTP).
+- Volumes persistentes: `pgdata` (banco) e `uploads` (fotos). Inclua os dois no backup.
+- `PASSWORD_RESET_DEBUG=false` sempre em produção; o código de redefinição de senha vai só por e-mail.
 
-Backup rápido do banco:
+Backup do banco (guarde fora do repositório; `*.sql` está no `.gitignore`):
 
 ```bash
 docker compose -f docker-compose.prod.yml exec db pg_dump -U combatepoint combatepoint > backup.sql
 ```
 
-## Exportação para o Databricks
+## Pipeline de dados (Databricks)
 
-`backend/scripts/sync_databricks.py` lê o banco e envia um `.parquet` por tabela para um
-Volume do Unity Catalog, pela API do Databricks (só HTTPS de saída; o banco continua fechado).
+`backend/scripts/sync_databricks.py` lê o banco e envia um `.parquet` por tabela para um Volume do
+Unity Catalog pela API do Databricks (só HTTPS de saída; o banco continua fechado). Cada arquivo
+fica em `<volume>/<tabela>/<tabela>.parquet`, é sobrescrito a cada execução e traz a coluna
+`_exported_at`.
 
 | Arquivo no Volume | Origem |
 | --- | --- |
-| `users/` | `users` sem `password_hash` e sem e-mail |
-| `athletes/`, `athlete_modalities/` | `athlete_profiles` (casa em `home_latitude`/`home_longitude`) e modalidades/graduação |
-| `gyms/` | `gyms` com `latitude`/`longitude` (`ST_Y`/`ST_X`) e lista de modalidades, sem `pix_key` |
-| `open_mats/`, `open_mat_occurrences/` | `events` e `event_occurrences`, sem o código do QR de check-in |
-| `checkins/` | `attendances` (presenças; `did_check_in` indica check-in feito) |
-| `photo_wall/` | `gallery_photos` + `media_assets` (mural de fotos) |
+| `users/` | usuários, sem `password_hash` e sem e-mail |
+| `athletes/`, `athlete_modalities/` | perfil do atleta (casa em latitude/longitude) e graduações |
+| `gyms/` | academias com latitude/longitude e modalidades, sem chave Pix |
+| `open_mats/`, `open_mat_occurrences/` | treinos e cada data, sem o código do QR de check-in |
+| `checkins/` | presenças (`did_check_in` indica check-in feito) |
+| `photo_wall/` | mural de fotos |
 | `modalities/`, `modality_ranks/` | catálogos |
 
-Cada arquivo fica em `<volume>/<tabela>/<tabela>.parquet`, é sobrescrito a cada execução e traz
-a coluna `_exported_at`. Tokens (refresh, push, redefinição de senha) não são exportados.
+Nunca saem do banco: senhas, refresh tokens, códigos de redefinição, tokens de push, código do
+QR de check-in, chave Pix e e-mail dos usuários.
+
+Configuração (`backend/.env` ou `backend/.env.prod`):
+
+```
+DATABRICKS_HOST=https://dbc-xxxxxxxx-xxxx.cloud.databricks.com   # só o domínio do workspace
+DATABRICKS_TOKEN=...                                              # nunca versione
+DATABRICKS_VOLUME_PATH=/Volumes/workspace/combatepoint/landing
+```
 
 Antes da primeira execução, crie o Volume no Databricks (SQL):
 
@@ -93,44 +194,28 @@ CREATE SCHEMA IF NOT EXISTS workspace.combatepoint;
 CREATE VOLUME IF NOT EXISTS workspace.combatepoint.landing;
 ```
 
-No Docker (a imagem da API já traz `pandas`, `pyarrow` e `databricks-sdk`, e o compose
-repassa as variáveis `DATABRICKS_*` do `backend/.env` para o container `api`):
+Executar:
 
 ```bash
-docker compose up -d --build api
+# Local (a imagem da API já traz pandas, pyarrow e databricks-sdk)
 docker compose exec api uv run python scripts/sync_databricks.py
-```
+docker compose exec api uv run python scripts/sync_databricks.py --dry-run var/export   # só grava local
+docker compose exec api uv run python scripts/sync_databricks.py --tables gyms checkins
 
-`DATABRICKS_HOST` é só o endereço do workspace (`https://dbc-....cloud.databricks.com`); se vier
-a URL copiada do navegador (`/settings/...?o=...`), o script usa só o domínio.
-
-Fora do Docker (usa a `DATABASE_URL` e as variáveis `DATABRICKS_*` do `backend/.env`):
-
-```bash
-cd backend
-uv run --env-file .env --group databricks python -m scripts.sync_databricks
-uv run --env-file .env --group databricks python -m scripts.sync_databricks --dry-run var/export  # só grava local
-uv run --env-file .env --group databricks python -m scripts.sync_databricks --tables gyms checkins
-```
-
-Na VPS (preencha `DATABRICKS_HOST` e `DATABRICKS_TOKEN` no `backend/.env.prod`):
-
-```bash
+# Produção (sob demanda ou pelo cron da VPS)
 docker compose --env-file backend/.env.prod -f docker-compose.prod.yml run --rm databricks-sync
 ```
 
-No Databricks, leia com `SELECT * FROM read_files('/Volumes/workspace/combatepoint/landing/gyms/')`.
+No Databricks: `SELECT * FROM read_files('/Volumes/workspace/combatepoint/landing/gyms/')`.
 
-## Rodando o app
+## Segurança
 
-Veja [mobile/README.md](mobile/README.md). Resumo: suba o backend, depois
-
-```bash
-cd mobile && npm install
-EXPO_PUBLIC_API_URL=http://<IP-do-computador-na-rede>:8000 npx expo start
-```
-
-e abra com o Expo Go no celular.
+- Nenhum `.env`, `.env.prod`, chave, backup `.sql` ou token entra no Git (veja `.gitignore`).
+  Só os modelos `*.env.example` são versionados.
+- Senhas com Argon2; refresh token rotativo guardado como hash (reusar um token já trocado
+  derruba todas as sessões do usuário).
+- O token do Databricks fica só no `.env` da máquina que roda a exportação. Em produção,
+  prefira o token de um service principal.
 
 ## Endpoints
 
@@ -178,7 +263,7 @@ Filtros de `search` e `map`: `lat`/`lng` + `radius_km` **ou** `bbox` (área vis�
 - **Refresh token rotativo** guardado como hash. Reusar um token já trocado derruba todas as
   sessões daquele usuário.
 
-## Regras da Fase 2
+## Regras de negócio
 
 - **Vagas.** "Eu vou" e a aprovação travam a linha da data (`SELECT ... FOR UPDATE`), então
   duas pessoas não pegam a última vaga ao mesmo tempo. Cancelar ou ser removido libera a vaga.
