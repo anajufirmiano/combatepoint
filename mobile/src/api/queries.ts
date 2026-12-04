@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { DEFAULT_MODALITIES } from './catalog';
 import { api, unwrap } from './client';
 import type { LatLng } from './types';
 
@@ -22,7 +23,11 @@ export function useModalities() {
   return useQuery({
     queryKey: keys.modalities,
     queryFn: () => unwrap(api.GET('/api/v1/catalog/modalities')),
-    staleTime: Infinity,
+    // Catálogo embutido: os botões aparecem na hora, mesmo sem internet. Com a data 0 ele
+    // conta como antigo e é atualizado em segundo plano; se a API falhar, fica o embutido.
+    initialData: DEFAULT_MODALITIES,
+    initialDataUpdatedAt: 0,
+    staleTime: 24 * 60 * 60 * 1000,
   });
 }
 
