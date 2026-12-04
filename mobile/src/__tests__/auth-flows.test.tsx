@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 
 import { CATALOG as mockCatalog } from '@/test-utils/catalog';
 
@@ -86,8 +86,7 @@ describe('validação dos formulários', () => {
     full_name: 'Ana Júlia',
     birth: '20/05/1995',
     sex: 'female' as const,
-    modality_id: 1,
-    graduation: { rank_id: 3, degree: 2 },
+    modalities: [{ modality_id: 1, rank_id: 3, degree: 2 }],
   };
   const gym = {
     ...access,
@@ -117,13 +116,23 @@ describe('validação dos formulários', () => {
       ...athlete,
       birth: '31/02/2000',
       sex: undefined,
-      modality_id: null,
-      graduation: { rank_id: null, degree: null },
+      modalities: [],
     });
     const msgs = r.error!.issues.map((i) => i.message);
-    expect(msgs).toEqual(expect.arrayContaining(['Data inválida (DD/MM/AAAA)', 'Escolha o sexo', 'Escolha a modalidade']));
-    const noRank = registerSchema.safeParse({ ...athlete, graduation: { rank_id: null, degree: null } });
-    expect(noRank.error!.issues.map((i) => i.message)).toContain('Escolha a graduação');
+    expect(msgs).toEqual(
+      expect.arrayContaining(['Data inválida (DD/MM/AAAA)', 'Escolha o sexo', 'Escolha pelo menos uma modalidade']),
+    );
+    // uma das modalidades marcadas sem a graduação: o erro aponta para ela
+    const noRank = registerSchema.safeParse({
+      ...athlete,
+      modalities: [
+        { modality_id: 1, rank_id: 3, degree: null },
+        { modality_id: 5, rank_id: null, degree: null },
+      ],
+    });
+    expect(noRank.error!.issues).toEqual([
+      expect.objectContaining({ path: ['modalities', 1, 'rank_id'], message: 'Escolha a graduação' }),
+    ]);
   });
 
   it('academia exige nome da academia, endereço, UF e modalidade; não pede nome completo', () => {
@@ -158,7 +167,7 @@ describe('validação dos formulários', () => {
       full_name: 'Ana Júlia',
       birth_date: '1995-05-20',
       sex: 'female',
-      modality: { modality_id: 1, rank_id: 3, degree: 2 },
+      modalities: [{ modality_id: 1, rank_id: 3, degree: 2 }],
       home_gym_id: null,
       home_gym_name: 'Equipe X',
     });
@@ -172,7 +181,7 @@ describe('validação dos formulários', () => {
     expect(noTerms.error!.issues.map((i) => i.message)).toContain('Aceite os Termos de Uso e a Política de Privacidade');
     expect(registerSchema.safeParse({ ...gym, accept_terms: undefined }).success).toBe(false);
     const year = new Date().getFullYear() - 14;
-    const minor = { ...athlete, birth: `10/01/${year}`, graduation: { rank_id: 1, degree: null } };
+    const minor = { ...athlete, birth: `10/01/${year}`, modalities: [{ modality_id: 1, rank_id: 1, degree: null }] };
     const r = registerSchema.safeParse(minor);
     expect(r.error!.issues.map((i) => i.message)).toContain('Menores de 18 anos precisam da autorização do responsável');
     expect(registerSchema.safeParse({ ...minor, guardian_consent: true }).success).toBe(true);
@@ -376,7 +385,7 @@ describe('cadastro', () => {
         full_name: 'Ana Júlia',
         birth_date: '1995-05-20',
         sex: 'female',
-        modality: { modality_id: 1, rank_id: 3, degree: null },
+        modalities: [{ modality_id: 1, rank_id: 3, degree: null }],
         email: 'ana@example.com',
         password: 'senha-forte-123',
         home_gym_id: 'g1',
@@ -420,14 +429,18 @@ describe('cadastro', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Preta' }));
     expect(screen.getByLabelText('Graus ou tarjas')).toBeTruthy();
 
+    // várias modalidades: cada uma ganha o seu card, e o Jiu-Jitsu continua marcado
     await fireEvent.press(screen.getByRole('button', { name: 'Muay Thai' }));
-    expect(screen.getByText('Prajied / Kruang')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Vermelha ponta Azul Claro' })).toBeTruthy();
+    const muayThai = within(screen.getByTestId('modality-card-muay_thai'));
+    expect(muayThai.getByText('Prajied / Kruang')).toBeTruthy();
+    expect(muayThai.getByRole('button', { name: 'Vermelha ponta Azul Claro' })).toBeTruthy();
+    expect(screen.getByTestId('modality-card-bjj')).toBeTruthy();
 
     await fireEvent.press(screen.getByRole('button', { name: 'Boxe' }));
-    expect(screen.getByText('Tempo de prática / Nível')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Competidor' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Branca' })).toBeNull();
+    const boxe = within(screen.getByTestId('modality-card-boxing'));
+    expect(boxe.getByText('Tempo de prática / Nível')).toBeTruthy();
+    expect(boxe.getByRole('button', { name: 'Competidor' })).toBeTruthy();
+    expect(boxe.queryByRole('button', { name: 'Branca' })).toBeNull();
   });
 
   it('atleta adulto envia faixa com graus', async () => {
@@ -438,7 +451,10 @@ describe('cadastro', () => {
     await fillAccess();
     await fireEvent.press(screen.getByRole('button', { name: 'Criar conta' }));
     await waitFor(() => expect(mockReplace).toHaveBeenCalledWith(expect.objectContaining({ pathname: '/verify-email' })));
-    expect(mockPost.mock.calls[0][1].body).toMatchObject({ modality: { modality_id: 1, rank_id: 4, degree: 3 }, sex: 'female' });
+    expect(mockPost.mock.calls[0][1].body).toMatchObject({
+      modalities: [{ modality_id: 1, rank_id: 4, degree: 3 }],
+      sex: 'female',
+    });
   });
 
   it('academia troca "Nome completo" por "Nome da Academia" e envia endereço, modalidades e Instagram', async () => {
@@ -564,5 +580,48 @@ describe('recuperação de senha', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Salvar nova senha' }));
     expect(await screen.findByText('Código inválido ou expirado. Peça um novo código.')).toBeTruthy();
     expect(mockSignIn).not.toHaveBeenCalled();
+  });
+});
+
+describe('cadastro com várias modalidades', () => {
+  it('chips primeiro; o card de graduação só aparece ao marcar e some ao remover', async () => {
+    mockPost.mockResolvedValue({ data: REGISTERED });
+    await render(<Register />);
+    expect(screen.queryByTestId('modality-card-bjj')).toBeNull();
+    await fireEvent.changeText(screen.getByLabelText('Nome completo'), 'Ana Júlia');
+    await fireEvent.changeText(screen.getByLabelText('Data de nascimento'), '20051995');
+    await fireEvent.press(screen.getByRole('button', { name: 'Feminino' }));
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Jiu-Jitsu' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Muay Thai' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Judô' }));
+    await fireEvent.press(within(screen.getByTestId('modality-card-bjj')).getByRole('button', { name: 'Roxa' }));
+    await fireEvent.press(within(screen.getByTestId('modality-card-muay_thai')).getByRole('button', { name: 'Vermelha' }));
+    // remove o Judô pelo card
+    await fireEvent.press(screen.getByRole('button', { name: 'Remover Judô' }));
+    expect(screen.queryByTestId('modality-card-judo')).toBeNull();
+
+    await fireEvent.changeText(screen.getByLabelText('E-mail'), 'ana@example.com');
+    await fireEvent.changeText(screen.getByLabelText('Senha'), 'senha-forte-123');
+    await fireEvent.changeText(screen.getByLabelText('Confirmar senha'), 'senha-forte-123');
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Aceito os Termos de Uso e a Política de Privacidade' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Criar conta' }));
+    await waitFor(() => expect(mockPost).toHaveBeenCalled());
+    expect(mockPost.mock.calls[0][1].body.modalities).toEqual([
+      { modality_id: 1, rank_id: 3, degree: null },
+      { modality_id: 5, rank_id: 35, degree: null },
+    ]);
+  });
+
+  it('não envia se uma modalidade marcada ficou sem graduação e avisa no card dela', async () => {
+    await render(<Register />);
+    await fireEvent.changeText(screen.getByLabelText('Data de nascimento'), '20051995');
+    await fireEvent.press(screen.getByRole('button', { name: 'Jiu-Jitsu' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Taekwondo' }));
+    await fireEvent.press(within(screen.getByTestId('modality-card-bjj')).getByRole('button', { name: 'Azul' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Criar conta' }));
+    const tkd = within(screen.getByTestId('modality-card-taekwondo'));
+    expect(await tkd.findByText('Escolha a faixa em Taekwondo')).toBeTruthy();
+    expect(mockPost).not.toHaveBeenCalled();
   });
 });

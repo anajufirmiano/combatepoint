@@ -139,8 +139,8 @@ async def register(db: AsyncSession, data: RegisterIn) -> RegisterOut:
         raise HTTPException(status.HTTP_409_CONFLICT, "E-mail já cadastrado")
     if data.home_gym_id is not None:
         await _check_gym_exists(db, data.home_gym_id)
-    if data.modality is not None:
-        await grading.validate_modalities(db, [data.modality], data.birth_date)
+    if data.modalities:
+        await grading.validate_modalities(db, data.modalities, data.birth_date)
     user = User(
         email=data.email,
         full_name=data.full_name,
@@ -157,7 +157,7 @@ async def register(db: AsyncSession, data: RegisterIn) -> RegisterOut:
     if data.gym is not None:
         # Conta e academia nascem juntas: se a academia falhar, nada é gravado
         await gyms.create_gym(db, user, data.gym, commit=False)
-    elif data.modality is not None:
+    elif data.modalities:
         # Atleta: o perfil nasce no cadastro (nome, nascimento, sexo e graduação)
         db.add(
             AthleteProfile(
@@ -165,7 +165,7 @@ async def register(db: AsyncSession, data: RegisterIn) -> RegisterOut:
                 full_name=data.full_name,
                 birth_date=data.birth_date,
                 sex=data.sex,
-                modalities=athletes.modality_rows([data.modality]),
+                modalities=athletes.modality_rows(data.modalities),
             )
         )
     await db.commit()

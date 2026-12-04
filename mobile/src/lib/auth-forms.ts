@@ -33,7 +33,8 @@ export const instagramSchema = z
 const text = z.string().trim().optional();
 
 /**
- * Cadastro por perfil. Atleta: nome + academia que frequenta (opcional).
+ * Cadastro por perfil. Atleta: nome, nascimento, sexo, uma ou mais modalidades
+ * com graduação e academia que frequenta (opcional).
  * Academia / Organizador: nome da academia, endereço, ponto no mapa,
  * modalidades e Instagram.
  */
@@ -58,8 +59,10 @@ export const registerSchema = z
     visitor_fee: z.custom<VisitorFeeValue>().optional(),
     birth: z.string().optional(),
     sex: z.enum(['male', 'female']).optional(),
-    modality_id: z.number().nullable().optional(),
-    graduation: z.object({ rank_id: z.number().nullable(), degree: z.number().nullable() }).optional(),
+    /** Atleta: uma ou mais modalidades, cada uma com a sua graduação. */
+    modalities: z
+      .array(z.object({ modality_id: z.number(), rank_id: z.number().nullable(), degree: z.number().nullable() }))
+      .optional(),
     email: emailSchema,
     password: passwordSchema,
     confirm,
@@ -75,8 +78,13 @@ export const registerSchema = z
       need((v.full_name ?? '').length >= 2, 'full_name', 'Informe seu nome completo');
       need(ageFromText(v.birth) != null, 'birth', 'Data inválida (DD/MM/AAAA)');
       need(!!v.sex, 'sex', 'Escolha o sexo');
-      need(v.modality_id != null, 'modality_id', 'Escolha a modalidade');
-      need(v.modality_id == null || v.graduation?.rank_id != null, 'graduation', 'Escolha a graduação');
+      const mods = v.modalities ?? [];
+      need(mods.length > 0, 'modalities', 'Escolha pelo menos uma modalidade');
+      mods.forEach((m, i) => {
+        if (m.rank_id == null) {
+          ctx.addIssue({ code: 'custom', path: ['modalities', i, 'rank_id'], message: 'Escolha a graduação' });
+        }
+      });
       need(!isMinor(v.birth) || !!v.guardian_consent, 'guardian_consent', 'Menores de 18 anos precisam da autorização do responsável');
       return;
     }
@@ -111,10 +119,7 @@ export function registerBody(v: RegisterValues, location: LatLng): RegisterIn {
       full_name: (v.full_name ?? '').trim(),
       birth_date: parseBirthDate(v.birth),
       sex: v.sex ?? null,
-      modality:
-        v.modality_id != null
-          ? { modality_id: v.modality_id, rank_id: v.graduation?.rank_id ?? null, degree: v.graduation?.degree ?? null }
-          : null,
+      modalities: (v.modalities ?? []).map((m) => ({ modality_id: m.modality_id, rank_id: m.rank_id, degree: m.degree })),
       home_gym_id: home?.id ?? null,
       home_gym_name: home && !home.id ? blankToNull(home.name) : null,
     };

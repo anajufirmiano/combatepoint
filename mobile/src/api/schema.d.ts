@@ -2504,8 +2504,10 @@ export interface components {
          * RegisterIn
          * @description Cadastro por perfil.
          *
-         *     - Atleta: nome, data de nascimento, sexo e modalidade com graduação, nesta
-         *       ordem no app; academia que frequenta opcional (`home_gym_id` de uma
+         *     - Atleta: nome, data de nascimento, sexo e uma ou mais modalidades, cada
+         *       uma com a sua graduação (`modalities`), nesta ordem no app. O formato
+         *       antigo com uma só modalidade (`modality`) continua aceito e vira uma
+         *       lista de um item; academia que frequenta opcional (`home_gym_id` de uma
          *       academia cadastrada ou `home_gym_name` digitado). O perfil de atleta
          *       nasce junto com a conta.
          *     - Academia / Organizador: `gym` obrigatório (nome, endereço, ponto no mapa,
@@ -2529,6 +2531,8 @@ export interface components {
             /** Birth Date */
             birth_date?: string | null;
             sex?: components["schemas"]["Sex"] | null;
+            /** Modalities */
+            modalities?: components["schemas"]["AthleteModalityIn"][] | null;
             modality?: components["schemas"]["AthleteModalityIn"] | null;
             gym?: components["schemas"]["GymCreate"] | null;
             /**

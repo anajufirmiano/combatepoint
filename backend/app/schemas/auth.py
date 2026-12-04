@@ -18,8 +18,10 @@ def _squash(v: str | None) -> str | None:
 class RegisterIn(BaseModel):
     """Cadastro por perfil.
 
-    - Atleta: nome, data de nascimento, sexo e modalidade com graduação, nesta
-      ordem no app; academia que frequenta opcional (`home_gym_id` de uma
+    - Atleta: nome, data de nascimento, sexo e uma ou mais modalidades, cada
+      uma com a sua graduação (`modalities`), nesta ordem no app. O formato
+      antigo com uma só modalidade (`modality`) continua aceito e vira uma
+      lista de um item; academia que frequenta opcional (`home_gym_id` de uma
       academia cadastrada ou `home_gym_name` digitado). O perfil de atleta
       nasce junto com a conta.
     - Academia / Organizador: `gym` obrigatório (nome, endereço, ponto no mapa,
@@ -34,6 +36,8 @@ class RegisterIn(BaseModel):
     home_gym_name: str | None = Field(default=None, max_length=120)
     birth_date: date | None = None
     sex: Sex | None = None
+    modalities: list[AthleteModalityIn] | None = Field(default=None, max_length=8)
+    # Formato antigo (uma modalidade só): mantido para clientes já publicados
     modality: AthleteModalityIn | None = None
     gym: GymCreate | None = None
     # LGPD: aceite expresso dos Termos de Uso e da Política de Privacidade
@@ -61,8 +65,13 @@ class RegisterIn(BaseModel):
                 raise ValueError("Data de nascimento inválida")
             if self.sex is None:
                 raise ValueError("Informe o sexo")
-            if self.modality is None:
-                raise ValueError("Escolha a modalidade")
+            if self.modalities and self.modality is not None:
+                raise ValueError("Envie as modalidades só em `modalities`")
+            if not self.modalities:
+                self.modalities = [self.modality] if self.modality is not None else None
+            self.modality = None
+            if not self.modalities:
+                raise ValueError("Escolha pelo menos uma modalidade")
             if is_minor(self.birth_date) and not self.guardian_consent:
                 raise ValueError("Menores de 18 anos precisam da autorização do responsável legal")
             if self.home_gym_id is not None:
@@ -71,7 +80,7 @@ class RegisterIn(BaseModel):
             if self.gym is None:
                 raise ValueError("Informe os dados da academia")
             self.full_name = _squash(self.gym.name)
-            self.birth_date = self.sex = self.modality = None
+            self.birth_date = self.sex = self.modality = self.modalities = None
             self.home_gym_id = None
             self.home_gym_name = None
         return self

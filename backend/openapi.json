@@ -8748,6 +8748,21 @@
               }
             ]
           },
+          "modalities": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/AthleteModalityIn"
+                },
+                "type": "array",
+                "maxItems": 8
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Modalities"
+          },
           "modality": {
             "anyOf": [
               {
@@ -8792,7 +8807,7 @@
           "role"
         ],
         "title": "RegisterIn",
-        "description": "Cadastro por perfil.\n\n- Atleta: nome, data de nascimento, sexo e modalidade com graduação, nesta\n  ordem no app; academia que frequenta opcional (`home_gym_id` de uma\n  academia cadastrada ou `home_gym_name` digitado). O perfil de atleta\n  nasce junto com a conta.\n- Academia / Organizador: `gym` obrigatório (nome, endereço, ponto no mapa,\n  modalidades e Instagram); o nome da academia vira o nome da conta."
+        "description": "Cadastro por perfil.\n\n- Atleta: nome, data de nascimento, sexo e uma ou mais modalidades, cada\n  uma com a sua graduação (`modalities`), nesta ordem no app. O formato\n  antigo com uma só modalidade (`modality`) continua aceito e vira uma\n  lista de um item; academia que frequenta opcional (`home_gym_id` de uma\n  academia cadastrada ou `home_gym_name` digitado). O perfil de atleta\n  nasce junto com a conta.\n- Academia / Organizador: `gym` obrigatório (nome, endereço, ponto no mapa,\n  modalidades e Instagram); o nome da academia vira o nome da conta."
       },
       "RegisterOut": {
         "properties": {

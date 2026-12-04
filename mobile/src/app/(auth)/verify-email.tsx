@@ -147,44 +147,53 @@ export default function VerifyEmail() {
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-        <Text style={font.title}>Confirme seu e-mail</Text>
-        <Text style={styles.lead}>
-          Enviamos um código de 6 números para <Text style={styles.email}>{email}</Text>. Ele vale por 15
-          minutos.
-        </Text>
+        <View style={styles.header}>
+          <Text style={font.title}>Confirme seu e-mail</Text>
+          <Text style={styles.lead}>
+            Enviamos um código de 6 números para <Text style={styles.email}>{email}</Text>. Ele vale por 15
+            minutos.
+          </Text>
+        </View>
         {devCode ? (
           <View style={styles.dev} testID="dev-code">
             <Text style={font.label}>Modo desenvolvimento</Text>
             <Text style={styles.devCode}>{devCode}</Text>
           </View>
         ) : null}
-        <Controller
-          control={control}
-          name="code"
-          render={({ field, fieldState }) => (
-            <TextField
-              label="Código de 6 números"
-              keyboardType="number-pad"
-              autoComplete="one-time-code"
-              textContentType="oneTimeCode"
-              maxLength={6}
-              value={field.value}
-              onChangeText={field.onChange}
-              onSubmitEditing={() => onSubmit()}
-              error={fieldState.error?.message}
-            />
-          )}
-        />
-        {error ? <Text style={styles.error}>{error}</Text> : null}
-        {notice ? <Text style={styles.notice}>{notice}</Text> : null}
-        <Button title="Confirmar e-mail" onPress={() => onSubmit()} loading={formState.isSubmitting} />
-        <Button
-          variant="ghost"
-          title={left > 0 ? `Reenviar código em ${formatCountdown(left)}` : 'Reenviar código'}
-          disabled={left > 0}
-          loading={resending}
-          onPress={resend}
-        />
+        <View style={styles.group}>
+          <Controller
+            control={control}
+            name="code"
+            render={({ field, fieldState }) => (
+              <TextField
+                label="Código de 6 números"
+                keyboardType="number-pad"
+                autoComplete="one-time-code"
+                textContentType="oneTimeCode"
+                maxLength={6}
+                value={field.value}
+                onChangeText={field.onChange}
+                onSubmitEditing={() => onSubmit()}
+                error={fieldState.error?.message}
+              />
+            )}
+          />
+          {error ? <Text style={styles.error}>{error}</Text> : null}
+          {notice ? <Text style={styles.notice}>{notice}</Text> : null}
+        </View>
+
+        {/* Hierarquia: uma ação primária sólida; o reenvio é secundário (contorno neutro) */}
+        <View style={styles.group}>
+          <Button title="Confirmar e-mail" onPress={() => onSubmit()} loading={formState.isSubmitting} />
+          <Button
+            variant="secondary"
+            title={left > 0 ? `Reenviar código em ${formatCountdown(left)}` : 'Reenviar código'}
+            disabled={left > 0}
+            loading={resending}
+            onPress={resend}
+            style={styles.resend}
+          />
+        </View>
 
         {editing ? (
           <View style={styles.editBox}>
@@ -210,19 +219,38 @@ export default function VerifyEmail() {
               onPress={() => changeEmail()}
               loading={emailForm.formState.isSubmitting}
             />
-            <TextLink title="Cancelar" onPress={() => setEditing(false)} />
+            <TextLink subtle title="Cancelar" onPress={() => setEditing(false)} />
           </View>
-        ) : pending.password ? (
-          <TextLink title="Corrigir e-mail" onPress={() => setEditing(true)} />
         ) : null}
-        <TextLink title="Voltar para o login" onPress={() => router.replace('/login')} />
+
+        {/* Ações terciárias no rodapé: links de texto discretos, lado a lado */}
+        <View style={styles.footer}>
+          {pending.password && !editing ? (
+            <TextLink subtle title="Corrigir e-mail" onPress={() => setEditing(true)} />
+          ) : null}
+          <TextLink subtle title="Voltar para o login" onPress={() => router.replace('/login')} />
+        </View>
       </ScrollView>
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { padding: spacing.xl, gap: spacing.lg },
+  // flexGrow: o rodapé com os links fica no pé da tela, longe do botão principal
+  container: { flexGrow: 1, padding: spacing.xl, gap: spacing.xl },
+  header: { gap: spacing.sm },
+  group: { gap: spacing.md },
+  resend: { minHeight: 44 },
+  footer: {
+    marginTop: 'auto',
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    columnGap: spacing.xl,
+    paddingTop: spacing.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
+  },
   lead: { ...font.body, color: colors.textSecondary },
   email: { fontFamily: font.label.fontFamily, color: colors.textPrimary },
   error: { color: colors.accent },

@@ -1,13 +1,13 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { type Control, Controller, useController, useForm, useWatch } from 'react-hook-form';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { api, errorMessage } from '@/api/client';
 import { useModalities } from '@/api/queries';
 import type { LatLng } from '@/api/types';
-import { BirthDateField, GraduationPicker, ModalitySelect, SexPicker } from '@/components/athlete-fields';
+import { BirthDateField, ModalityGraduationList, SexPicker } from '@/components/athlete-fields';
 import { VisitorFeePicker } from '@/components/gym/visitor-fee';
 import { HomeGymPicker } from '@/components/gym-picker';
 import { ConsentCheck, GUARDIAN_CHECK_LABEL, TERMS_CHECK_LABEL, TermsLabel } from '@/components/consent';
@@ -38,6 +38,12 @@ const ROLES: { value: RegisterValues['role']; title: string; text: string; icon:
   },
 ];
 
+type ModalitiesError = { message?: string } & ({ rank_id?: { message?: string } } | undefined)[];
+
+/**
+ * Cadastro em seções bem separadas (perfil, dados do perfil, acesso e
+ * consentimento), com respiro maior entre seções do que entre campos.
+ */
 export default function Register() {
   const setPending = usePendingVerification((s) => s.set);
   const [error, setError] = useState<string | null>(null);
@@ -58,8 +64,7 @@ export default function Register() {
       head_instructor: '',
       visitor_fee: EMPTY_VISITOR_FEE,
       birth: '',
-      modality_id: null,
-      graduation: { rank_id: null, degree: null },
+      modalities: [],
       email: '',
       password: '',
       confirm: '',
@@ -123,94 +128,95 @@ export default function Register() {
             </View>
           )}
         />
-        {role === 'athlete' ? (
-          <AthleteFields control={control} />
-        ) : (
-          <GymFields control={control} />
-        )}
-        {role === 'gym' ? <SectionTitle>Acesso</SectionTitle> : null}
-        <Controller
-          control={control}
-          name="email"
-          render={({ field, fieldState }) => (
-            <TextField
-              label="E-mail"
-              autoCapitalize="none"
-              autoComplete="email"
-              keyboardType="email-address"
-              value={field.value}
-              onChangeText={field.onChange}
-              error={fieldState.error?.message}
-            />
-          )}
-        />
-        <Controller
-          control={control}
-          name="password"
-          render={({ field, fieldState }) => (
-            <TextField
-              label="Senha"
-              secureTextEntry
-              autoComplete="new-password"
-              textContentType="newPassword"
-              placeholder="Mínimo de 8 caracteres"
-              value={field.value}
-              onChangeText={field.onChange}
-              error={fieldState.error?.message}
-            />
-          )}
-        />
-        <Controller
-          control={control}
-          name="confirm"
-          render={({ field, fieldState }) => (
-            <TextField
-              label="Confirmar senha"
-              secureTextEntry
-              autoComplete="new-password"
-              textContentType="newPassword"
-              value={field.value}
-              onChangeText={field.onChange}
-              onSubmitEditing={() => onSubmit()}
-              error={fieldState.error?.message}
-            />
-          )}
-        />
-        {minor ? (
+        {role === 'athlete' ? <AthleteFields control={control} /> : <GymFields control={control} />}
+        <Section title="Acesso">
           <Controller
             control={control}
-            name="guardian_consent"
+            name="email"
+            render={({ field, fieldState }) => (
+              <TextField
+                label="E-mail"
+                autoCapitalize="none"
+                autoComplete="email"
+                keyboardType="email-address"
+                value={field.value}
+                onChangeText={field.onChange}
+                error={fieldState.error?.message}
+              />
+            )}
+          />
+          <Controller
+            control={control}
+            name="password"
+            render={({ field, fieldState }) => (
+              <TextField
+                label="Senha"
+                secureTextEntry
+                autoComplete="new-password"
+                textContentType="newPassword"
+                placeholder="Mínimo de 8 caracteres"
+                value={field.value}
+                onChangeText={field.onChange}
+                error={fieldState.error?.message}
+              />
+            )}
+          />
+          <Controller
+            control={control}
+            name="confirm"
+            render={({ field, fieldState }) => (
+              <TextField
+                label="Confirmar senha"
+                secureTextEntry
+                autoComplete="new-password"
+                textContentType="newPassword"
+                value={field.value}
+                onChangeText={field.onChange}
+                onSubmitEditing={() => onSubmit()}
+                error={fieldState.error?.message}
+              />
+            )}
+          />
+        </Section>
+        <Section>
+          {minor ? (
+            <Controller
+              control={control}
+              name="guardian_consent"
+              render={({ field, fieldState }) => (
+                <ConsentCheck
+                  checked={!!field.value}
+                  onChange={field.onChange}
+                  label={GUARDIAN_CHECK_LABEL}
+                  error={fieldState.error?.message}>
+                  <Text style={font.body}>
+                    Menor de 18 anos: sou o responsável legal ou tenho a autorização dele para este cadastro.
+                  </Text>
+                </ConsentCheck>
+              )}
+            />
+          ) : null}
+          <Controller
+            control={control}
+            name="accept_terms"
             render={({ field, fieldState }) => (
               <ConsentCheck
                 checked={!!field.value}
                 onChange={field.onChange}
-                label={GUARDIAN_CHECK_LABEL}
+                label={TERMS_CHECK_LABEL}
                 error={fieldState.error?.message}>
-                <Text style={font.body}>
-                  Menor de 18 anos: sou o responsável legal ou tenho a autorização dele para este cadastro.
-                </Text>
+                <TermsLabel />
               </ConsentCheck>
             )}
           />
-        ) : null}
-        <Controller
-          control={control}
-          name="accept_terms"
-          render={({ field, fieldState }) => (
-            <ConsentCheck
-              checked={!!field.value}
-              onChange={field.onChange}
-              label={TERMS_CHECK_LABEL}
-              error={fieldState.error?.message}>
-              <TermsLabel />
-            </ConsentCheck>
-          )}
-        />
-        {error ? <Text style={styles.error}>{error}</Text> : null}
-        <Button title="Criar conta" onPress={() => onSubmit()} loading={formState.isSubmitting} />
-        <View style={styles.footer}>
-          <Text style={font.caption}>Já tem conta?</Text>
-          <TextLink title="Entrar" onPress={() => router.replace('/login')} />
+        </Section>
+        <View style={styles.submit}>
+          {error ? <Text style={styles.error}>{error}</Text> : null}
+          <Button title="Criar conta" onPress={() => onSubmit()} loading={formState.isSubmitting} />
+          <View style={styles.footer}>
+            <Text style={font.caption}>Já tem conta?</Text>
+            <TextLink title="Entrar" onPress={() => router.replace('/login')} />
+          </View>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -218,87 +224,82 @@ export default function Register() {
 }
 
 /**
- * Perfil Atleta, nesta ordem: nome, nascimento (idade calculada), sexo,
- * modalidade, graduação da modalidade para a idade e academia que frequenta.
+ * Perfil Atleta em três seções: Sobre você (nome, nascimento e sexo),
+ * Modalidades (uma ou mais, cada uma com a graduação para a idade) e a
+ * academia que frequenta.
  */
 function AthleteFields({ control }: { control: Control<RegisterValues> }) {
   const modalities = useModalities();
   const birth = useWatch({ control, name: 'birth' });
-  const modalityId = useWatch({ control, name: 'modality_id' });
-  const { field: graduation, fieldState: graduationState } = useController({ control, name: 'graduation' });
+  const { field: chosen, fieldState: chosenState } = useController({ control, name: 'modalities' });
   const age = ageFromText(birth);
   const options = modalities.data ? athleteModalities(modalities.data) : [];
-  const modality = options.find((m) => m.id === modalityId);
-  // Se a idade mudar, some a faixa que não vale mais para ela
-  const current = graduation.value ?? { rank_id: null, degree: null };
-  const valid = modality ? keepValidGraduation(modality, age, current) : current;
-  const setGraduation = graduation.onChange;
+  // Se a idade mudar, some a faixa (ou os graus) que não vale mais para ela
+  const current = chosen.value ?? [];
+  const valid = current.map((v) => {
+    const m = options.find((o) => o.id === v.modality_id);
+    return m ? keepValidGraduation(m, age, v) : v;
+  });
+  const changed = valid.some((v, i) => v.rank_id !== current[i].rank_id || v.degree !== current[i].degree);
+  const setChosen = chosen.onChange;
   useEffect(() => {
-    if (valid.rank_id !== current.rank_id || valid.degree !== current.degree) setGraduation(valid);
-  }, [valid.rank_id, valid.degree, current.rank_id, current.degree, setGraduation, valid]);
+    if (changed) setChosen(valid);
+  }, [changed, valid, setChosen]);
+  const modalitiesError = chosenState.error as ModalitiesError | undefined;
+  const itemErrors = Array.isArray(modalitiesError) ? modalitiesError.map((e) => e?.rank_id?.message) : undefined;
 
   return (
     <>
-      <Controller
-        control={control}
-        name="full_name"
-        render={({ field, fieldState }) => (
-          <TextField
-            label="Nome completo"
-            autoCapitalize="words"
-            autoComplete="name"
-            textContentType="name"
-            value={field.value}
-            onChangeText={field.onChange}
-            error={fieldState.error?.message}
-          />
-        )}
-      />
-      <Controller
-        control={control}
-        name="birth"
-        render={({ field, fieldState }) => (
-          <BirthDateField value={field.value ?? ''} onChange={field.onChange} error={fieldState.error?.message} />
-        )}
-      />
-      <Controller
-        control={control}
-        name="sex"
-        render={({ field, fieldState }) => <SexPicker value={field.value} onChange={field.onChange} error={fieldState.error?.message} />}
-      />
-      {modalities.data ? (
+      <Section title="Sobre você">
         <Controller
           control={control}
-          name="modality_id"
+          name="full_name"
           render={({ field, fieldState }) => (
-            <ModalitySelect
-              modalities={options}
+            <TextField
+              label="Nome completo"
+              autoCapitalize="words"
+              autoComplete="name"
+              textContentType="name"
               value={field.value}
-              onChange={(id) => {
-                field.onChange(id);
-                if (id !== field.value) setGraduation({ rank_id: null, degree: null });
-              }}
+              onChangeText={field.onChange}
               error={fieldState.error?.message}
             />
           )}
         />
-      ) : (
-        <Loading />
-      )}
-      {modality ? (
-        <GraduationPicker
-          modality={modality}
-          age={age}
-          value={valid}
-          onChange={setGraduation}
-          error={graduationState.error?.message}
+        <Controller
+          control={control}
+          name="birth"
+          render={({ field, fieldState }) => (
+            <BirthDateField value={field.value ?? ''} onChange={field.onChange} error={fieldState.error?.message} />
+          )}
         />
-      ) : null}
-      <Controller
-        control={control}
-        name="home_gym"
-        render={({ field }) => <HomeGymPicker value={field.value} onChange={field.onChange} />}
-      />
+        <Controller
+          control={control}
+          name="sex"
+          render={({ field, fieldState }) => <SexPicker value={field.value} onChange={field.onChange} error={fieldState.error?.message} />}
+        />
+      </Section>
+      <Section title="Modalidades">
+        {modalities.data ? (
+          <ModalityGraduationList
+            modalities={options}
+            age={age}
+            value={changed ? valid : current}
+            onChange={setChosen}
+            error={modalitiesError?.message}
+            itemErrors={itemErrors}
+          />
+        ) : (
+          <Loading />
+        )}
+      </Section>
+      <Section title="Onde treina">
+        <Controller
+          control={control}
+          name="home_gym"
+          render={({ field }) => <HomeGymPicker value={field.value} onChange={field.onChange} />}
+        />
+      </Section>
     </>
   );
 }
@@ -330,66 +331,82 @@ function GymFields({ control }: { control: Control<RegisterValues> }) {
 
   return (
     <>
-      {field('gym_name', 'Nome da Academia', { autoCapitalize: 'words' })}
-      <SectionTitle>Endereço</SectionTitle>
-      <View style={styles.row}>
-        <View style={{ flex: 3 }}>{field('street', 'Rua')}</View>
-        <View style={{ flex: 1 }}>{field('number', 'Número', { keyboardType: 'number-pad' })}</View>
-      </View>
-      {field('neighborhood', 'Bairro', { autoCapitalize: 'words' })}
-      <View style={styles.row}>
-        <View style={{ flex: 3 }}>{field('city', 'Cidade', { autoCapitalize: 'words' })}</View>
-        <View style={{ flex: 1 }}>{field('state', 'UF', { autoCapitalize: 'characters', maxLength: 2 })}</View>
-      </View>
-      <LocationPicker
-        value={point.value ?? null}
-        fallback={location}
-        ready={ready}
-        onChange={(p: LatLng) => {
-          setPicked(true);
-          point.onChange(p);
-        }}
-      />
+      <Section title="Academia">{field('gym_name', 'Nome da Academia', { autoCapitalize: 'words' })}</Section>
+      <Section title="Endereço">
+        <View style={styles.row}>
+          <View style={{ flex: 3 }}>{field('street', 'Rua')}</View>
+          <View style={{ flex: 1 }}>{field('number', 'Número', { keyboardType: 'number-pad' })}</View>
+        </View>
+        {field('neighborhood', 'Bairro', { autoCapitalize: 'words' })}
+        <View style={styles.row}>
+          <View style={{ flex: 3 }}>{field('city', 'Cidade', { autoCapitalize: 'words' })}</View>
+          <View style={{ flex: 1 }}>{field('state', 'UF', { autoCapitalize: 'characters', maxLength: 2 })}</View>
+        </View>
+        <LocationPicker
+          value={point.value ?? null}
+          fallback={location}
+          ready={ready}
+          onChange={(p: LatLng) => {
+            setPicked(true);
+            point.onChange(p);
+          }}
+        />
+      </Section>
 
-      <SectionTitle>Modalidades oferecidas</SectionTitle>
-      <Controller
-        control={control}
-        name="modality_ids"
-        render={({ field: f, fieldState }) => (
-          <View style={{ gap: spacing.xs }}>
-            {modalities.data ? (
-              <ModalityChips modalities={modalities.data} selected={f.value ?? []} onChange={f.onChange} />
-            ) : (
-              <Loading />
-            )}
-            {fieldState.error ? <Text style={styles.error}>{fieldState.error.message}</Text> : null}
-          </View>
-        )}
-      />
+      <Section title="Modalidades oferecidas">
+        <Controller
+          control={control}
+          name="modality_ids"
+          render={({ field: f, fieldState }) => (
+            <View style={{ gap: spacing.xs }}>
+              {modalities.data ? (
+                <ModalityChips modalities={modalities.data} selected={f.value ?? []} onChange={f.onChange} />
+              ) : (
+                <Loading />
+              )}
+              {fieldState.error ? <Text style={styles.error}>{fieldState.error.message}</Text> : null}
+            </View>
+          )}
+        />
+      </Section>
 
-      <SectionTitle>Open mat (opcional)</SectionTitle>
-      {field('head_instructor', 'Professor(a) responsável', { autoCapitalize: 'words', placeholder: 'Ex.: Prof. Ana Souza' })}
-      <Text style={font.label}>Taxa de visitante</Text>
-      <Controller
-        control={control}
-        name="visitor_fee"
-        render={({ field: f }) => <VisitorFeePicker value={f.value ?? EMPTY_VISITOR_FEE} onChange={f.onChange} />}
-      />
+      <Section title="Open mat (opcional)">
+        {field('head_instructor', 'Professor(a) responsável', { autoCapitalize: 'words', placeholder: 'Ex.: Prof. Ana Souza' })}
+        <Text style={font.label}>Taxa de visitante</Text>
+        <Controller
+          control={control}
+          name="visitor_fee"
+          render={({ field: f }) => <VisitorFeePicker value={f.value ?? EMPTY_VISITOR_FEE} onChange={f.onChange} />}
+        />
+      </Section>
 
-      <SectionTitle>Contato</SectionTitle>
-      {field('instagram', 'Instagram da academia', {
-        autoCapitalize: 'none',
-        autoCorrect: false,
-        placeholder: '@usuario',
-      })}
-      {field('whatsapp', 'WhatsApp de contato (opcional)', { keyboardType: 'phone-pad', placeholder: '(21) 99999-0000' })}
+      <Section title="Contato">
+        {field('instagram', 'Instagram da academia', {
+          autoCapitalize: 'none',
+          autoCorrect: false,
+          placeholder: '@usuario',
+        })}
+        {field('whatsapp', 'WhatsApp de contato (opcional)', { keyboardType: 'phone-pad', placeholder: '(21) 99999-0000' })}
+      </Section>
     </>
+  );
+}
+
+/** Bloco do formulário: campos próximos entre si; entre blocos, respiro maior. */
+function Section({ title, children }: { title?: string; children: ReactNode }) {
+  return (
+    <View style={styles.section}>
+      {title ? <SectionTitle>{title}</SectionTitle> : null}
+      {children}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: spacing.md },
-  container: { padding: spacing.xl, gap: spacing.lg },
+  container: { padding: spacing.xl, paddingBottom: spacing.xxl, gap: spacing.xxl },
+  section: { gap: spacing.lg },
+  submit: { gap: spacing.md },
   role: {
     flexDirection: 'row',
     alignItems: 'center',

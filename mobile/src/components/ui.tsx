@@ -118,10 +118,13 @@ export function TextLink({
   title,
   onPress,
   align = 'center',
+  subtle,
 }: {
   title: string;
   onPress: () => void;
   align?: 'center' | 'flex-end' | 'flex-start';
+  /** Ação terciária: texto menor e neutro, sem cor de destaque (mantém 44 pt de toque). */
+  subtle?: boolean;
 }) {
   return (
     <Pressable
@@ -130,7 +133,7 @@ export function TextLink({
       onPress={onPress}
       hitSlop={8}
       style={({ pressed }) => [styles.link, { alignSelf: align }, pressed && { opacity: 0.6 }]}>
-      <Text style={styles.linkText}>{title}</Text>
+      <Text style={[styles.linkText, subtle && styles.linkSubtle]}>{title}</Text>
     </Pressable>
   );
 }
@@ -265,6 +268,7 @@ const styles = StyleSheet.create({
   error: { color: colors.accent, fontSize: 13 },
   link: { minHeight: 44, justifyContent: 'center' },
   linkText: { fontFamily: fonts.bodySemi, fontSize: 15, color: colors.primary },
+  linkSubtle: { fontSize: 14, color: colors.textSecondary, textDecorationLine: 'underline' },
   chip: {
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
