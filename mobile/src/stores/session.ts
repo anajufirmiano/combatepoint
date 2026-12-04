@@ -2,6 +2,7 @@ import * as SecureStore from 'expo-secure-store';
 import { create } from 'zustand';
 
 import { API_URL } from '@/api/config';
+import { fetchWithTimeout } from '@/api/http';
 import type { AuthOut, TokenPair, UserOut } from '@/api/types';
 
 const REFRESH_KEY = 'combatspot.refresh_token';
@@ -23,7 +24,7 @@ type SessionState = {
 let refreshInFlight: Promise<boolean> | null = null;
 
 async function fetchMe(accessToken: string): Promise<UserOut | null> {
-  const res = await fetch(`${API_URL}/api/v1/me`, {
+  const res = await fetchWithTimeout(`${API_URL}/api/v1/me`, {
     headers: { Authorization: `Bearer ${accessToken}` },
   });
   return res.ok ? ((await res.json()) as UserOut) : null;
@@ -69,7 +70,7 @@ export const useSession = create<SessionState>((set, get) => ({
     set({ status: 'signedOut', user: null, accessToken: null, refreshToken: null });
     await SecureStore.deleteItemAsync(REFRESH_KEY);
     if (token) {
-      fetch(`${API_URL}/api/v1/auth/logout`, {
+      fetchWithTimeout(`${API_URL}/api/v1/auth/logout`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ refresh_token: token }),
@@ -85,7 +86,7 @@ export const useSession = create<SessionState>((set, get) => ({
     refreshInFlight = (async () => {
       const token = get().refreshToken;
       if (!token) return false;
-      const res = await fetch(`${API_URL}/api/v1/auth/refresh`, {
+      const res = await fetchWithTimeout(`${API_URL}/api/v1/auth/refresh`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ refresh_token: token }),

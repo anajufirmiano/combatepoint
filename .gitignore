@@ -1,10 +1,34 @@
+# --- Segredos e configuração local (nunca versionar) ---------------------
+# backend/.env, backend/.env.prod, mobile/.env, mobile/.env.local etc.
+.env
+.env.*
+!.env.example
+!.env.prod.example
+*.pem
+*.key
+*.p12
+*.jks
+
+# --- Backups e dumps do banco -------------------------------------------
+*.sql
+*.sql.gz
+*.dump
+backups/
+
+# --- Python --------------------------------------------------------------
 __pycache__/
 *.pyc
 .venv/
-.env
 .pytest_cache/
 .ruff_cache/
+
+# --- Node / Expo ---------------------------------------------------------
 node_modules/
 .expo/
+
+# --- Arquivos gerados em execução ----------------------------------------
+# var/ guarda uploads locais e exportações de teste (ex.: --dry-run var/export)
 var/
-.env.prod
+*.log
+.DS_Store
+Thumbs.db

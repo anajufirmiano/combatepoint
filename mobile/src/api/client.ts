@@ -3,6 +3,7 @@ import createClient from 'openapi-fetch';
 import { useSession } from '@/stores/session';
 
 import { API_URL } from './config';
+import { fetchWithTimeout, TimeoutError } from './http';
 import type { paths } from './schema';
 
 /** fetch com token e uma nova tentativa após renovar a sessão quando a API responde 401. */
@@ -10,13 +11,13 @@ export async function authFetch(request: Request): Promise<Response> {
   const retry = request.clone();
   const { accessToken } = useSession.getState();
   if (accessToken) request.headers.set('Authorization', `Bearer ${accessToken}`);
-  const response = await fetch(request);
+  const response = await fetchWithTimeout(request);
   if (response.status !== 401 || !useSession.getState().refreshToken) return response;
 
   const refreshed = await useSession.getState().refresh();
   if (!refreshed) return response;
   retry.headers.set('Authorization', `Bearer ${useSession.getState().accessToken}`);
-  return fetch(retry);
+  return fetchWithTimeout(retry);
 }
 
 export const api = createClient<paths>({
@@ -37,7 +38,7 @@ export class ApiError extends Error {
 type ValidationItem = { msg?: string; loc?: (string | number)[] };
 
 export function errorMessage(error: unknown, fallback = 'Algo deu errado. Tente de novo.'): string {
-  if (error instanceof ApiError) return error.message;
+  if (error instanceof ApiError || error instanceof TimeoutError) return error.message;
   if (error && typeof error === 'object' && 'detail' in error) {
     const detail = (error as { detail: unknown }).detail;
     if (typeof detail === 'string') return detail;

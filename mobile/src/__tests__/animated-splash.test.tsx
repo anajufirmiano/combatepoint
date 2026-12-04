@@ -7,7 +7,8 @@ import {
   AnimatedSplash,
   SPLASH_DURATION_MS,
   SPLASH_MARK_SIZE,
-  SPLASH_REDUCED_DURATION_MS,
+  SPLASH_REDUCED_TIMELINE,
+  SPLASH_TIMELINE,
 } from '@/components/animated-splash';
 
 const layout = { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 844 } } };
@@ -37,28 +38,39 @@ describe('abertura animada', () => {
     expect(screen.getAllByTestId(/splash-bar-/, { includeHiddenElements: true })).toHaveLength(4);
   });
 
-  it('esconde a splash nativa só depois de desenhar, pulsa as barras e termina', async () => {
+  it('a linha do tempo soma 6,5 s, com e sem "reduzir movimento"', () => {
+    expect(SPLASH_DURATION_MS).toBe(6500);
+    const T = SPLASH_TIMELINE;
+    expect(T.intro + T.trace * T.traces + T.hold + T.fadeOut).toBe(6500);
+    expect(T.hold).toBeGreaterThan(0);
+    const R = SPLASH_REDUCED_TIMELINE;
+    expect(R.wordIn + R.hold + R.fadeOut).toBe(6500);
+  });
+
+  it('esconde a splash nativa só depois de desenhar, pulsa as barras e segura 6,5 s', async () => {
     const stagger = jest.spyOn(Animated, 'stagger');
-    const spring = jest.spyOn(Animated, 'spring');
+    const delay = jest.spyOn(Animated, 'delay');
     const { onReady, onFinish } = await startSplash(false);
     expect(onReady).toHaveBeenCalledTimes(1);
-    expect(stagger).toHaveBeenCalledWith(70, expect.any(Array));
-    expect(stagger.mock.calls[0][1]).toHaveLength(4);
-    expect(spring).toHaveBeenCalled();
+    // 1 pulso rápido na abertura + 2 passadas lentas, sempre pelas 4 barras
+    expect(stagger).toHaveBeenCalledTimes(1 + SPLASH_TIMELINE.traces);
+    expect(stagger.mock.calls[0]).toEqual([70, expect.any(Array)]);
+    stagger.mock.calls.forEach((call) => expect(call[1]).toHaveLength(4));
+    expect(delay).toHaveBeenCalledWith(SPLASH_TIMELINE.hold);
     await act(async () => {
       jest.advanceTimersByTime(SPLASH_DURATION_MS + 500);
     });
     expect(onFinish).toHaveBeenCalledTimes(1);
   });
 
-  it('com "reduzir movimento" não pulsa nem escala, só esmaece', async () => {
+  it('com "reduzir movimento" não pulsa nem escala, só mostra e esmaece', async () => {
     const stagger = jest.spyOn(Animated, 'stagger');
-    const spring = jest.spyOn(Animated, 'spring');
+    const delay = jest.spyOn(Animated, 'delay');
     const { onFinish } = await startSplash(true);
     expect(stagger).not.toHaveBeenCalled();
-    expect(spring).not.toHaveBeenCalled();
+    expect(delay).toHaveBeenCalledWith(SPLASH_REDUCED_TIMELINE.hold);
     await act(async () => {
-      jest.advanceTimersByTime(SPLASH_REDUCED_DURATION_MS + 500);
+      jest.advanceTimersByTime(SPLASH_DURATION_MS + 500);
     });
     expect(onFinish).toHaveBeenCalledTimes(1);
   });

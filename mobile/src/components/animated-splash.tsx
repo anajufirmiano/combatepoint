@@ -12,10 +12,34 @@ import { colors, fonts } from '@/lib/theme';
  * idêntico à splash nativa e a troca é invisível.
  */
 export const SPLASH_MARK_SIZE = 120;
-/** Duração total da abertura (até sumir por completo). */
-export const SPLASH_DURATION_MS = 1300;
-/** Versão para quem pede menos movimento: sem pulso nem escala, só esmaecer. */
-export const SPLASH_REDUCED_DURATION_MS = 700;
+/** Duração total da abertura (até sumir por completo): 6,5 s. */
+export const SPLASH_DURATION_MS = 6500;
+
+/**
+ * Linha do tempo da abertura, em ms. A soma dá SPLASH_DURATION_MS.
+ * - intro: pulso âmbar rápido nas barras, "encaixe" do símbolo e o nome surgindo;
+ * - trace: cada passada lenta do brilho âmbar pelos quatro tatames (respiração);
+ * - hold: símbolo e nome parados, já completos, antes de sumir;
+ * - fadeOut: esmaece direto para a primeira tela.
+ */
+export const SPLASH_TIMELINE = {
+  intro: 650,
+  trace: 2120,
+  traces: 2,
+  fadeOut: 400,
+  get hold() {
+    return SPLASH_DURATION_MS - this.intro - this.trace * this.traces - this.fadeOut;
+  },
+};
+
+/** Com "reduzir movimento": mesmo tempo na tela, sem pulso nem escala. */
+export const SPLASH_REDUCED_TIMELINE = {
+  wordIn: 150,
+  fadeOut: 300,
+  get hold() {
+    return SPLASH_DURATION_MS - this.wordIn - this.fadeOut;
+  },
+};
 
 const WORD_GAP = 28;
 const WORD_WIDTH = 320;
@@ -32,7 +56,7 @@ function amberBar(d: string, size: number) {
  * Abertura animada: começa exatamente como a splash nativa (fundo #071113 e o
  * símbolo Tatame no centro), as quatro barras pulsam em âmbar em giro horário
  * enquanto o símbolo "encaixa", o nome CombatePoint surge embaixo e tudo esmaece
- * direto para a primeira tela em ~1,3 s.
+ * direto para a primeira tela em 6,5 s.
  *
  * `onReady` roda quando a camada já está desenhada (é onde a splash nativa é
  * escondida); `onFinish` roda no fim, para o layout desmontar a camada.
@@ -61,36 +85,46 @@ export function AnimatedSplash({
     ]);
 
     const native = { useNativeDriver: true } as const;
+    const T = SPLASH_TIMELINE;
+    const R = SPLASH_REDUCED_TIMELINE;
+
+    // Brilho âmbar percorrendo os quatro tatames (topo, direita, base, esquerda).
+    const trace = (gap: number, up: number, down: number) =>
+      Animated.stagger(
+        gap,
+        bars.map((bar) =>
+          Animated.sequence([
+            Animated.timing(bar, { toValue: 1, duration: up, easing: Easing.out(Easing.quad), ...native }),
+            Animated.timing(bar, { toValue: 0, duration: down, easing: Easing.inOut(Easing.quad), ...native }),
+          ]),
+        ),
+      );
+    // Passada lenta: pausa de 700 ms e o brilho dá a volta em 1,42 s (140 × 3 + 400 + 600).
+    const slowTrace = () => Animated.sequence([Animated.delay(700), trace(140, 400, 600)]);
+
     const animation = reduceMotion
       ? Animated.sequence([
-          Animated.timing(word, { toValue: 1, duration: 150, ...native }),
-          Animated.delay(SPLASH_REDUCED_DURATION_MS - 150 - 250),
-          Animated.timing(fade, { toValue: 0, duration: 250, ...native }),
+          Animated.timing(word, { toValue: 1, duration: R.wordIn, ...native }),
+          Animated.delay(R.hold),
+          Animated.timing(fade, { toValue: 0, duration: R.fadeOut, ...native }),
         ])
       : Animated.sequence([
+          // Abertura (650 ms): pulso rápido, "encaixe" e o nome surgindo.
           Animated.parallel([
-            // Pulso âmbar percorrendo os quatro tatames (topo, direita, base, esquerda).
-            Animated.stagger(
-              70,
-              bars.map((bar) =>
-                Animated.sequence([
-                  Animated.timing(bar, { toValue: 1, duration: 180, easing: Easing.out(Easing.quad), ...native }),
-                  Animated.timing(bar, { toValue: 0, duration: 260, easing: Easing.in(Easing.quad), ...native }),
-                ]),
-              ),
-            ),
-            // "Encaixe": o símbolo cresce de leve e assenta no lugar.
+            trace(70, 180, 260),
             Animated.sequence([
               Animated.timing(scale, { toValue: 1.06, duration: 220, easing: Easing.out(Easing.cubic), ...native }),
-              Animated.spring(scale, { toValue: 1, friction: 6, tension: 120, ...native }),
+              Animated.timing(scale, { toValue: 1, duration: 260, easing: Easing.out(Easing.back(2)), ...native }),
             ]),
             Animated.sequence([
               Animated.delay(180),
               Animated.timing(word, { toValue: 1, duration: 380, easing: Easing.out(Easing.cubic), ...native }),
             ]),
           ]),
-          Animated.delay(320),
-          Animated.timing(fade, { toValue: 0, duration: 300, easing: Easing.in(Easing.quad), ...native }),
+          // Respiração: o brilho âmbar passa devagar mais duas vezes.
+          ...Array.from({ length: T.traces }, slowTrace),
+          Animated.delay(T.hold),
+          Animated.timing(fade, { toValue: 0, duration: T.fadeOut, easing: Easing.in(Easing.quad), ...native }),
         ]);
 
     animation.start(() => onFinish());
