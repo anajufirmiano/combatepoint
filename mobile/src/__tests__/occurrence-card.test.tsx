@@ -4,7 +4,7 @@ import type { Occurrence } from '@/api/types';
 import { OccurrenceCard } from '@/components/occurrence-card';
 
 jest.mock('expo-router', () => ({
-  Link: ({ children }: { children: React.ReactNode }) => children,
+  router: { push: jest.fn() },
 }));
 
 const base: Occurrence = {

@@ -1,5 +1,5 @@
 import Constants from 'expo-constants';
-import { type Href, Link, router } from 'expo-router';
+import { type Href, router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { API_URL } from '@/api/config';
 import { Icon, type IconName } from '@/components/icon';
 import { APP_NAME } from '@/components/logo';
+import { PressableLink } from '@/components/pressable-link';
 import { Text } from '@/components/text';
 import { Button } from '@/components/ui';
 import { openLegal, PRIVACY_URL, TERMS_URL } from '@/lib/legal';
@@ -140,36 +141,41 @@ function Item({
   danger?: boolean;
 }) {
   const color = danger ? colors.accent : colors.textPrimary;
-  const content = (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={onPress}
-      style={({ pressed }) => [styles.item, pressed && { backgroundColor: states.surfacePressed }]}>
-      <View style={styles.itemLead}>
-        <View style={[styles.itemIcon, danger && { backgroundColor: tints.accent }]}>
-          <Icon name={icon} size={18} color={danger ? colors.accent : colors.textSecondary} />
-        </View>
-        <View style={styles.itemText}>
-          <Text style={[styles.label, { color }]} numberOfLines={1}>
-            {label}
-          </Text>
-          {detail ? (
-            <Text style={styles.detail} numberOfLines={1}>
-              {detail}
-            </Text>
-          ) : null}
-        </View>
+  const rowProps = {
+    accessibilityRole: 'button' as const,
+    accessibilityLabel: label,
+    style: ({ pressed }: { pressed: boolean }) => [styles.item, pressed && { backgroundColor: states.surfacePressed }],
+  };
+  const body = (
+    <>
+      <View style={[styles.itemIcon, danger && { backgroundColor: tints.accent }]}>
+        <Icon name={icon} size={18} color={danger ? colors.accent : colors.textSecondary} />
       </View>
-      {href ? <Icon name="chevron" size={16} color={colors.borderStrong} /> : null}
-    </Pressable>
+      <View style={styles.itemText} testID="settings-row-text">
+        <Text style={[styles.label, { color }]} numberOfLines={1}>
+          {label}
+        </Text>
+        {detail ? (
+          <Text style={styles.detail} numberOfLines={1}>
+            {detail}
+          </Text>
+        ) : null}
+      </View>
+      {href ? (
+        <View style={styles.itemTrail} testID="settings-chevron">
+          <Icon name="chevron" size={16} color={colors.borderStrong} />
+        </View>
+      ) : null}
+    </>
   );
   return href ? (
-    <Link href={href} asChild>
-      {content}
-    </Link>
+    <PressableLink href={href} {...rowProps}>
+      {body}
+    </PressableLink>
   ) : (
-    content
+    <Pressable onPress={onPress} {...rowProps}>
+      {body}
+    </Pressable>
   );
 }
 
@@ -230,7 +236,6 @@ const styles = StyleSheet.create({
     marginHorizontal: -spacing.sm,
     borderRadius: radius.sm,
   },
-  itemLead: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   itemIcon: {
     width: ICON_BOX,
     height: ICON_BOX,
@@ -239,7 +244,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: colors.surfaceElevated,
   },
-  itemText: { flex: 1, gap: 2 },
+  // O texto ocupa o espaço que sobra e deixa 12 de folga antes da seta
+  itemText: { flex: 1, minWidth: 0, gap: 2, paddingRight: 12 },
+  // A seta nunca encolhe nem desce de linha
+  itemTrail: { flexShrink: 0, alignItems: 'center', justifyContent: 'center' },
   label: { fontFamily: fonts.bodySemi, fontSize: 15, color: colors.textPrimary },
   detail: { fontFamily: fonts.body, fontSize: 13, color: colors.textSecondary },
   versionText: { fontFamily: fonts.body, fontSize: 12, color: colors.textSecondary, textAlign: 'center' },

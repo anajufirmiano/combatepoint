@@ -1,10 +1,11 @@
-import { Link, useRouter } from 'expo-router';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 
 import { errorMessage } from '@/api/client';
 import { useGymAgenda, useGymEvents, useMyGyms } from '@/api/queries';
 import type { EventOut, GymAgendaItem } from '@/api/types';
 import { Icon } from '@/components/icon';
+import { PressableLink } from '@/components/pressable-link';
 import { TabScreen } from '@/components/screen';
 import { StatusTag, TodayTag } from '@/components/tags';
 import { Text } from '@/components/text';
@@ -81,31 +82,30 @@ function AgendaRow({ o }: { o: GymAgendaItem }) {
   const cancelled = o.status === 'cancelled';
   const today = formatDayLabel(o.starts_at) === 'Hoje' && !cancelled;
   return (
-    <Link href={{ pathname: '/manage/[id]', params: { id: o.id } }} asChild>
-      <Pressable
-        accessibilityRole="button"
-        style={({ pressed }) => [styles.row, today && { borderColor: colors.primary }, pressed && { backgroundColor: states.surfacePressed }]}>
-        <View style={styles.rowWhen}>
-          <Text style={[styles.rowDay, today && { color: colors.primary }]}>{formatDayLabel(o.starts_at)}</Text>
-          <Text style={styles.rowTime}>{formatTime(o.starts_at)}</Text>
-        </View>
-        <View style={{ flex: 1, gap: 4 }}>
-          <Text style={styles.title} numberOfLines={1}>
-            {o.title}
+    <PressableLink
+      href={{ pathname: '/manage/[id]', params: { id: o.id } }}
+      accessibilityRole="button"
+      style={({ pressed }) => [styles.row, today && { borderColor: colors.primary }, pressed && { backgroundColor: states.surfacePressed }]}>
+      <View style={styles.rowWhen}>
+        <Text style={[styles.rowDay, today && { color: colors.primary }]}>{formatDayLabel(o.starts_at)}</Text>
+        <Text style={styles.rowTime}>{formatTime(o.starts_at)}</Text>
+      </View>
+      <View style={{ flex: 1, gap: 4 }}>
+        <Text style={styles.title} numberOfLines={1}>
+          {o.title}
+        </Text>
+        <View style={styles.tags}>
+          {today ? <TodayTag /> : null}
+          {cancelled ? <StatusTag label="Cancelado" tone="accent" /> : null}
+          <Text style={styles.count}>
+            {o.confirmed_count}
+            {o.capacity ? `/${o.capacity}` : ''} confirmados
           </Text>
-          <View style={styles.tags}>
-            {today ? <TodayTag /> : null}
-            {cancelled ? <StatusTag label="Cancelado" tone="accent" /> : null}
-            <Text style={styles.count}>
-              {o.confirmed_count}
-              {o.capacity ? `/${o.capacity}` : ''} confirmados
-            </Text>
-            {o.pending_count ? <Badge label={`${o.pending_count} pendente${o.pending_count > 1 ? 's' : ''}`} tone="warning" /> : null}
-          </View>
+          {o.pending_count ? <Badge label={`${o.pending_count} pendente${o.pending_count > 1 ? 's' : ''}`} tone="warning" /> : null}
         </View>
-        <Icon name="chevron" color={colors.borderStrong} />
-      </Pressable>
-    </Link>
+      </View>
+      <Icon name="chevron" color={colors.borderStrong} />
+    </PressableLink>
   );
 }
 
@@ -117,22 +117,23 @@ function EventRow({ event: e }: { event: EventOut }) {
     : [];
   const when = e.recurrence ? `Toda ${days.join(', ')} às ${e.start_time.slice(0, 5).replace(':', 'h')}` : 'Treino único';
   return (
-    <Link href={{ pathname: '/event/[id]', params: { id: e.id } }} asChild>
-      <Pressable accessibilityRole="button" style={({ pressed }) => [styles.event, pressed && { backgroundColor: states.surfacePressed }]}>
-        <View style={styles.eventTop}>
-          <Text style={[styles.title, { flex: 1 }]} numberOfLines={1}>
-            {e.title}
-          </Text>
-          <Badge label={status.label} tone={status.tone} />
-        </View>
-        <Text style={font.caption}>
-          {TRAINING_TYPE_LABEL[e.training_type]} · {e.modalities.map((m) => m.name).join(', ')}
+    <PressableLink
+      href={{ pathname: '/event/[id]', params: { id: e.id } }}
+      accessibilityRole="button"
+      style={({ pressed }) => [styles.event, pressed && { backgroundColor: states.surfacePressed }]}>
+      <View style={styles.eventTop}>
+        <Text style={[styles.title, { flex: 1 }]} numberOfLines={1}>
+          {e.title}
         </Text>
-        <Text style={font.caption}>{when}</Text>
-        {next ? <Text style={styles.next}>Próximo: {formatWhen(next.starts_at)}</Text> : null}
-        {e.status === 'draft' ? <Text style={styles.next}>Toque para revisar e publicar</Text> : null}
-      </Pressable>
-    </Link>
+        <Badge label={status.label} tone={status.tone} />
+      </View>
+      <Text style={font.caption}>
+        {TRAINING_TYPE_LABEL[e.training_type]} · {e.modalities.map((m) => m.name).join(', ')}
+      </Text>
+      <Text style={font.caption}>{when}</Text>
+      {next ? <Text style={styles.next}>Próximo: {formatWhen(next.starts_at)}</Text> : null}
+      {e.status === 'draft' ? <Text style={styles.next}>Toque para revisar e publicar</Text> : null}
+    </PressableLink>
   );
 }
 

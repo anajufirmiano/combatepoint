@@ -1,8 +1,8 @@
-import { Link } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import type { Occurrence } from '@/api/types';
 import { Icon } from '@/components/icon';
+import { PressableLink } from '@/components/pressable-link';
 import { AccessTags, ModalityTag, StatusTag, TodayTag } from '@/components/tags';
 import { Text } from '@/components/text';
 import { formatDayLabel, formatTime } from '@/lib/dates';
@@ -28,70 +28,69 @@ export function OccurrenceCard({
   const isToday = day === 'Hoje' && !cancelled;
 
   return (
-    <Link href={{ pathname: '/occurrence/[id]', params: { id: o.id } }} asChild>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${o.title}, ${day} às ${formatTime(o.starts_at)}`}
-        style={({ pressed }) => [
-          styles.card,
-          isToday && styles.today,
-          pressed && { backgroundColor: states.surfacePressed },
-        ]}>
-        <View style={styles.main}>
-          <View style={styles.when}>
-            <Text style={[styles.day, isToday && { color: colors.primary }]} numberOfLines={1}>
-              {day}
-            </Text>
-            {/* Horário nunca quebra: "07:30" inteiro numa linha */}
-            <Text style={styles.time} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
-              {formatTime(o.starts_at)}
-            </Text>
-            <Text style={styles.until} numberOfLines={1}>
-              até {formatTime(o.ends_at)}
-            </Text>
-          </View>
-        <View style={styles.body}>
-          {isToday ? (
-            <View style={styles.row}>
-              <TodayTag />
-            </View>
-          ) : null}
-          <Text style={styles.title} numberOfLines={1}>
-            {o.title}
+    <PressableLink
+      href={{ pathname: '/occurrence/[id]', params: { id: o.id } }}
+      accessibilityRole="button"
+      accessibilityLabel={`${o.title}, ${day} às ${formatTime(o.starts_at)}`}
+      style={({ pressed }) => [
+        styles.card,
+        isToday && styles.today,
+        pressed && { backgroundColor: states.surfacePressed },
+      ]}>
+      <View style={styles.main}>
+        <View style={styles.when}>
+          <Text style={[styles.day, isToday && { color: colors.primary }]} numberOfLines={1}>
+            {day}
           </Text>
-          {showGym ? (
-            <View style={styles.gymRow}>
-              <Text style={styles.meta} numberOfLines={1}>
-                {o.gym.name}
-                {o.gym.neighborhood ? ` · ${o.gym.neighborhood}` : ''}
-              </Text>
-              {distance ? <Text style={styles.distance}>{distance}</Text> : null}
-            </View>
-          ) : null}
-          <Text style={styles.meta} numberOfLines={1}>
-            {TRAINING_TYPE_LABEL[o.training_type]} · {LEVEL_LABEL[o.level]}
+          {/* Horário nunca quebra: "07:30" inteiro numa linha */}
+          <Text style={styles.time} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+            {formatTime(o.starts_at)}
           </Text>
-          <View style={styles.row}>
-            {o.modalities.map((m) => (
-              <ModalityTag key={m.id} modality={m} />
-            ))}
-          </View>
-          <View style={styles.row}>
-            {cancelled ? <StatusTag label="Cancelado" tone="accent" /> : null}
-            {full && !cancelled ? <StatusTag label="Lotado" tone="accent" /> : null}
-            <AccessTags o={o} />
-          </View>
-          {footer ? <Text style={styles.footer}>{footer}</Text> : null}
+          <Text style={styles.until} numberOfLines={1}>
+            até {formatTime(o.ends_at)}
+          </Text>
         </View>
-        </View>
-        {cta && !cancelled ? (
-          <View style={styles.cta}>
-            <Text style={styles.ctaText}>{cta}</Text>
-            <Icon name="chevron" size={16} color={colors.primary} />
+      <View style={styles.body}>
+        {isToday ? (
+          <View style={styles.row}>
+            <TodayTag />
           </View>
         ) : null}
-      </Pressable>
-    </Link>
+        <Text style={styles.title} numberOfLines={1}>
+          {o.title}
+        </Text>
+        {showGym ? (
+          <View style={styles.gymRow}>
+            <Text style={styles.meta} numberOfLines={1}>
+              {o.gym.name}
+              {o.gym.neighborhood ? ` · ${o.gym.neighborhood}` : ''}
+            </Text>
+            {distance ? <Text style={styles.distance}>{distance}</Text> : null}
+          </View>
+        ) : null}
+        <Text style={styles.meta} numberOfLines={1}>
+          {TRAINING_TYPE_LABEL[o.training_type]} · {LEVEL_LABEL[o.level]}
+        </Text>
+        <View style={styles.row}>
+          {o.modalities.map((m) => (
+            <ModalityTag key={m.id} modality={m} />
+          ))}
+        </View>
+        <View style={styles.row}>
+          {cancelled ? <StatusTag label="Cancelado" tone="accent" /> : null}
+          {full && !cancelled ? <StatusTag label="Lotado" tone="accent" /> : null}
+          <AccessTags o={o} />
+        </View>
+        {footer ? <Text style={styles.footer}>{footer}</Text> : null}
+      </View>
+      </View>
+      {cta && !cancelled ? (
+        <View style={styles.cta}>
+          <Text style={styles.ctaText}>{cta}</Text>
+          <Icon name="chevron" size={16} color={colors.primary} />
+        </View>
+      ) : null}
+    </PressableLink>
   );
 }
 
