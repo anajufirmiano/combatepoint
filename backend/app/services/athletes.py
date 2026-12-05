@@ -13,7 +13,6 @@ from app.schemas.athlete import (
 )
 from app.schemas.catalog import ModalityBrief, RankOut
 from app.services import grading
-from app.services.geo import to_latlng, to_wkt_point
 from app.services.storage import media_url
 
 
@@ -38,7 +37,6 @@ async def upsert_profile(db: AsyncSession, user: User, data: AthleteProfileIn) -
     profile.sex = data.sex
     profile.city = data.city
     profile.neighborhood = data.neighborhood
-    profile.home_location = to_wkt_point(data.home_location) if data.home_location else None
     profile.approx_weight_kg = data.approx_weight_kg
     profile.bio = data.bio
     profile.avatar_id = data.avatar_id
@@ -103,7 +101,6 @@ def profile_out(
         avatar_id=profile.avatar_id if viewer.id == profile.user_id else None,
         city=profile.city,
         neighborhood=profile.neighborhood,
-        home_location=to_latlng(profile.home_location) if viewer.id == profile.user_id else None,
         approx_weight_kg=profile.approx_weight_kg if can_see_weight else None,
         bio=profile.bio,
         birth_date=profile.birth_date if viewer.id == profile.user_id else None,

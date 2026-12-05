@@ -57,12 +57,12 @@ DEFAULT_VOLUME_PATH = "/Volumes/workspace/combatepoint/landing"
 # - pontos PostGIS (geography) viram colunas numéricas latitude/longitude;
 # - nada de senha, token, código de check-in ou chave Pix.
 QUERIES: dict[str, str] = {
-    # Usuários (atletas e academias), sem password_hash e sem e-mail
+    # Usuários (atletas e academias), sem password_hash, e-mail nem nome (minimização,
+    # LGPD art. 6º, III: análise não precisa saber quem é a pessoa)
     "users": """
         SELECT
             u.id::text            AS user_id,
             u.role::text          AS role,
-            u.full_name,
             u.home_gym_id::text   AS home_gym_id,
             u.home_gym_name,
             u.is_active,
@@ -71,19 +71,15 @@ QUERIES: dict[str, str] = {
             u.updated_at
         FROM users u
     """,
-    # Perfil do atleta, com a região de casa (se informada), arredondada para ~1 km
+    # Perfil do atleta sem nome, bio nem localização (pseudonimizado pelo id)
     "athletes": """
         SELECT
             a.user_id::text                      AS athlete_id,
-            a.full_name,
             a.birth_date,
             a.sex::text                          AS sex,
             a.city,
             a.neighborhood,
-            round(ST_Y(a.home_location::geometry)::numeric, 2)::float8 AS home_latitude,
-            round(ST_X(a.home_location::geometry)::numeric, 2)::float8 AS home_longitude,
             a.approx_weight_kg::float8           AS approx_weight_kg,
-            a.bio,
             a.avatar_id IS NOT NULL              AS has_avatar,
             u.home_gym_id::text                  AS home_gym_id,
             u.home_gym_name,
@@ -215,8 +211,6 @@ QUERIES: dict[str, str] = {
             a.checked_in_at,
             a.checked_in_at IS NOT NULL           AS did_check_in,
             a.checkin_method::text                AS checkin_method,
-            round(ST_Y(a.checkin_location::geometry)::numeric, 2)::float8 AS checkin_latitude,
-            round(ST_X(a.checkin_location::geometry)::numeric, 2)::float8 AS checkin_longitude,
             a.created_at,
             a.updated_at
         FROM attendances a

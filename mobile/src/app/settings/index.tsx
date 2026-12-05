@@ -1,15 +1,17 @@
 import Constants from 'expo-constants';
 import { type Href, router } from 'expo-router';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { errorMessage } from '@/api/client';
 import { API_URL } from '@/api/config';
 import { Icon, type IconName } from '@/components/icon';
 import { APP_NAME } from '@/components/logo';
 import { PressableLink } from '@/components/pressable-link';
 import { Text } from '@/components/text';
 import { Button } from '@/components/ui';
+import { downloadMyData } from '@/lib/data-export';
 import { openLegal, PRIVACY_URL, TERMS_URL } from '@/lib/legal';
 import { signOutAndUnregister } from '@/lib/sign-out';
 import { colors, fonts, radius, spacing, states, tints } from '@/lib/theme';
@@ -25,6 +27,19 @@ export default function Settings() {
   const user = useSession((s) => s.user);
   const isGym = user?.role === 'gym';
   const initial = (user?.full_name ?? user?.email ?? '?').trim().charAt(0).toUpperCase();
+  const [exporting, setExporting] = useState(false);
+
+  const exportData = async () => {
+    if (exporting) return;
+    setExporting(true);
+    try {
+      await downloadMyData();
+    } catch (e) {
+      Alert.alert('Não foi possível baixar seus dados', errorMessage(e));
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const confirmSignOut = () =>
     Alert.alert('Sair da conta?', undefined, [
@@ -81,6 +96,12 @@ export default function Settings() {
         <Group title="Segurança e conta" icon="lock">
           <Rows>
             <Item icon="block" label="Bloqueados" detail="Quem não vê você nem suas fotos" href="/settings/blocked" />
+            <Item
+              icon="download"
+              label={exporting ? 'Preparando seus dados…' : 'Baixar meus dados'}
+              detail="Cópia de tudo o que guardamos sobre você"
+              onPress={exportData}
+            />
             <Item icon="trash" label="Excluir conta" detail="Apaga seus dados de vez" danger href="/settings/delete-account" />
             <Item icon="shield" label="Política de Privacidade" detail="Como usamos seus dados (LGPD)" onPress={() => openLegal(PRIVACY_URL)} />
             <Item icon="copy" label="Termos de Uso" detail="Regras do app e dos treinos" onPress={() => openLegal(TERMS_URL)} />

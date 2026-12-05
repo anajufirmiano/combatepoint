@@ -83,7 +83,16 @@ function GymDetail({ gym }: { gym: Gym }) {
         ) : null}
         <View style={{ gap: spacing.sm }}>
           <View style={styles.titleRow}>
-            {gym.logo_url ? <Image source={{ uri: gym.logo_url }} style={styles.logo} contentFit="cover" /> : null}
+            {gym.logo_url ? (
+              <Image
+                source={{ uri: gym.logo_url }}
+                style={styles.logo}
+                contentFit="cover"
+                accessible
+                accessibilityRole="image"
+                accessibilityLabel={`Logo de ${gym.name}`}
+              />
+            ) : null}
             <Text style={[font.title, { flex: 1 }]}>{gym.name}</Text>
             <VerifiedBadge verified={gym.is_verified} />
           </View>

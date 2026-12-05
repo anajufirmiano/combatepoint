@@ -117,6 +117,10 @@ export function PhotoGallery({
   );
 }
 
+/** Motivos de denúncia de foto: o segundo cobre direito de imagem e direito autoral. */
+export const REPORT_IMPROPER = 'Conteúdo impróprio (denúncia pelo app)';
+export const REPORT_RIGHTS = 'Uso de imagem sem autorização / direito autoral (denúncia pelo app)';
+
 function PhotoViewer({ photo, ownerUserId, onClose }: { photo: Photo | null; ownerUserId: string; onClose: () => void }) {
   const me = useSession((s) => s.user?.id);
   const remove = useDeletePhoto();
@@ -142,19 +146,19 @@ function PhotoViewer({ photo, ownerUserId, onClose }: { photo: Photo | null; own
       ],
     );
 
+  const sendReport = (reason: string) =>
+    report.mutate(
+      { target_type: 'photo', target_id: photo.id, reason },
+      {
+        onSuccess: () => Alert.alert('Denúncia enviada', 'Obrigado. Vamos analisar.'),
+        onError: (e) => Alert.alert(errorMessage(e)),
+      },
+    );
+
   const moreOptions = () =>
     Alert.alert('Esta foto', undefined, [
-      {
-        text: 'Denunciar foto',
-        onPress: () =>
-          report.mutate(
-            { target_type: 'photo', target_id: photo.id, reason: 'Conteúdo impróprio (denúncia pelo app)' },
-            {
-              onSuccess: () => Alert.alert('Denúncia enviada', 'Obrigado. Vamos analisar.'),
-              onError: (e) => Alert.alert(errorMessage(e)),
-            },
-          ),
-      },
+      { text: 'Denunciar conteúdo impróprio', onPress: () => sendReport(REPORT_IMPROPER) },
+      { text: 'Foto minha ou de minha autoria sem autorização', onPress: () => sendReport(REPORT_RIGHTS) },
       {
         text: `Bloquear ${photo.author.name}`,
         style: 'destructive',
@@ -186,7 +190,14 @@ function PhotoViewer({ photo, ownerUserId, onClose }: { photo: Photo | null; own
           )}
         </View>
         <View style={styles.viewerImage}>
-          <Image source={photo.url ? { uri: photo.url } : null} style={{ width: '100%', aspectRatio: ratio }} contentFit="contain" />
+          <Image
+            source={photo.url ? { uri: photo.url } : null}
+            style={{ width: '100%', aspectRatio: ratio }}
+            contentFit="contain"
+            accessible
+            accessibilityRole="image"
+            accessibilityLabel={photo.caption ? `Foto de ${photo.author.name}: ${photo.caption}` : `Foto de ${photo.author.name}`}
+          />
         </View>
         <View style={styles.viewerInfo}>
           <View style={styles.authorRow}>

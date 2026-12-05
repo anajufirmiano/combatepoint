@@ -47,6 +47,7 @@ def athlete_body(email: str, birth: str, modality: dict, **extra) -> dict:
         "sex": "female",
         "modality": modality,
         "guardian_consent": True,  # parte dos casos é de menores de 18
+        "guardian_name": "Maria Responsável Souza",  # e de crianças (menos de 12)
         **extra,
     }
 

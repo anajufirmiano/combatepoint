@@ -1,5 +1,4 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import * as Location from 'expo-location';
 import { useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import {
@@ -88,7 +87,6 @@ type AthleteValues = z.infer<typeof athleteSchema>;
 function AthleteForm({ modalities }: { modalities: ModalityList }) {
   const [selected, setSelected] = useState<AthleteModalityValue[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [home, setHome] = useState<LatLng | null>(null);
   const signupName = useSession((s) => s.user?.full_name ?? '');
   const { control, handleSubmit, formState } = useForm<AthleteValues>({
     resolver: zodResolver(athleteSchema),
@@ -101,17 +99,6 @@ function AthleteForm({ modalities }: { modalities: ModalityList }) {
     },
   });
   const birth = useWatch({ control, name: 'birth' });
-
-  const askLocation = async () => {
-    const { status } = await Location.requestForegroundPermissionsAsync();
-    if (status !== 'granted') {
-      setError('Sem a localização, o mapa abre no Rio. Você pode liberar depois nos ajustes.');
-      return;
-    }
-    const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-    setHome({ lat: pos.coords.latitude, lng: pos.coords.longitude });
-    setError(null);
-  };
 
   const onSubmit = handleSubmit(async (v) => {
     if (!selected.length) {
@@ -140,7 +127,6 @@ function AthleteForm({ modalities }: { modalities: ModalityList }) {
             approx_weight_kg: v.weight?.trim() ? parseDecimal(v.weight) : null,
             birth_date: parseBirthDate(v.birth)!,
             sex: v.sex,
-            home_location: home,
             modalities: valid,
           },
         }),
@@ -205,13 +191,6 @@ function AthleteForm({ modalities }: { modalities: ModalityList }) {
 
       <SectionTitle>Modalidades</SectionTitle>
       <AthleteModalityPicker modalities={modalities} value={selected} onChange={setSelected} age={ageFromText(birth)} />
-
-      <SectionTitle>Localização</SectionTitle>
-      {home ? (
-        <Text style={font.caption}>Localização salva. Vamos mostrar os treinos perto de você.</Text>
-      ) : (
-        <Button title="Usar minha localização" variant="secondary" onPress={askLocation} />
-      )}
 
       {error ? <Text style={styles.error}>{error}</Text> : null}
       <Button title="Concluir" onPress={() => onSubmit()} loading={formState.isSubmitting} />

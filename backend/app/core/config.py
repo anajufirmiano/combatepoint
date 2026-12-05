@@ -88,11 +88,17 @@ class Settings(BaseSettings):
     sentry_traces_sample_rate: float = 0.0
 
     # Versão dos Termos de Uso e da Política de Privacidade aceitos no cadastro
-    terms_version: str = "2026-12-04"
+    terms_version: str = "2026-12-05"
     # Contato do encarregado de dados (LGPD art. 41), mostrado na política
     privacy_contact_email: str = "privacidade@combatepoint.app"
     # Quem é o controlador dos dados (nome/razão social e CPF/CNPJ), exigido pela LGPD art. 9º
     legal_controller: str = "CombatePoint"
+    # Nome do encarregado (ou de quem responde pelos dados), LGPD art. 41, § 1º
+    privacy_officer_name: str | None = None
+    # Caixa que recebe o aviso de cada denúncia; vazio = PRIVACY_CONTACT_EMAIL
+    moderation_email: str | None = None
+    # Empresa da VPS que hospeda API, banco e fotos locais (listada na Política)
+    hosting_provider: str | None = None
 
     # Observabilidade: requisições mais lentas que isso vão para o log como warning
     slow_request_ms: int = 2000

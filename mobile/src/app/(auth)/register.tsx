@@ -10,14 +10,24 @@ import type { LatLng } from '@/api/types';
 import { BirthDateField, ModalityGraduationList, SexPicker } from '@/components/athlete-fields';
 import { VisitorFeePicker } from '@/components/gym/visitor-fee';
 import { HomeGymPicker } from '@/components/gym-picker';
-import { ConsentCheck, GUARDIAN_CHECK_LABEL, TERMS_CHECK_LABEL, TermsLabel } from '@/components/consent';
+import {
+  ADULT_CHECK_LABEL,
+  ADULT_TEXT,
+  CHILD_GUARDIAN_CHECK_LABEL,
+  CHILD_GUARDIAN_TEXT,
+  ConsentCheck,
+  GUARDIAN_CHECK_LABEL,
+  GUARDIAN_TEXT,
+  TERMS_CHECK_LABEL,
+  TermsLabel,
+} from '@/components/consent';
 import { Icon, type IconName } from '@/components/icon';
 import { LocationPicker } from '@/components/location-picker';
 import { ModalityChips } from '@/components/modality-picker';
 import { Text } from '@/components/text';
 import { Button, Loading, SectionTitle, TextField, TextLink } from '@/components/ui';
 import { FALLBACK_LOCATION, useCurrentLocation } from '@/hooks/use-location';
-import { isMinor, type RegisterValues, registerBody, registerSchema } from '@/lib/auth-forms';
+import { isChild, isMinor, type RegisterValues, registerBody, registerSchema } from '@/lib/auth-forms';
 import { ageFromText, athleteModalities, keepValidGraduation } from '@/lib/grading';
 import { EMPTY_VISITOR_FEE } from '@/lib/visitor-fee';
 import { colors, font, radius, spacing, tints } from '@/lib/theme';
@@ -70,11 +80,14 @@ export default function Register() {
       confirm: '',
       accept_terms: false,
       guardian_consent: false,
+      guardian_name: '',
+      adult_declaration: false,
     },
   });
   const role = useWatch({ control, name: 'role' });
   const birth = useWatch({ control, name: 'birth' });
   const minor = role === 'athlete' && isMinor(birth);
+  const child = role === 'athlete' && isChild(birth);
 
   const onSubmit = handleSubmit(async (values) => {
     setError(null);
@@ -179,6 +192,21 @@ export default function Register() {
           />
         </Section>
         <Section>
+          {child ? (
+            <Controller
+              control={control}
+              name="guardian_name"
+              render={({ field, fieldState }) => (
+                <TextField
+                  label="Nome completo do responsável"
+                  autoCapitalize="words"
+                  value={field.value ?? ''}
+                  onChangeText={field.onChange}
+                  error={fieldState.error?.message}
+                />
+              )}
+            />
+          ) : null}
           {minor ? (
             <Controller
               control={control}
@@ -187,11 +215,24 @@ export default function Register() {
                 <ConsentCheck
                   checked={!!field.value}
                   onChange={field.onChange}
-                  label={GUARDIAN_CHECK_LABEL}
+                  label={child ? CHILD_GUARDIAN_CHECK_LABEL : GUARDIAN_CHECK_LABEL}
                   error={fieldState.error?.message}>
-                  <Text style={font.body}>
-                    Menor de 18 anos: sou o responsável legal ou tenho a autorização dele para este cadastro.
-                  </Text>
+                  <Text style={font.body}>{child ? CHILD_GUARDIAN_TEXT : GUARDIAN_TEXT}</Text>
+                </ConsentCheck>
+              )}
+            />
+          ) : null}
+          {role === 'gym' ? (
+            <Controller
+              control={control}
+              name="adult_declaration"
+              render={({ field, fieldState }) => (
+                <ConsentCheck
+                  checked={!!field.value}
+                  onChange={field.onChange}
+                  label={ADULT_CHECK_LABEL}
+                  error={fieldState.error?.message}>
+                  <Text style={font.body}>{ADULT_TEXT}</Text>
                 </ConsentCheck>
               )}
             />

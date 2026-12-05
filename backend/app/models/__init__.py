@@ -9,6 +9,7 @@ from app.models.media import GalleryPhoto, MediaAsset
 from app.models.moderation import ContentReport, UserBlock
 from app.models.notification import Notification, NotificationArea
 from app.models.user import (
+    ConsentRecord,
     EmailVerificationCode,
     PasswordResetCode,
     PushDevice,
@@ -20,6 +21,7 @@ __all__ = [
     "AthleteModality",
     "AthleteProfile",
     "Attendance",
+    "ConsentRecord",
     "ContentReport",
     "EmailVerificationCode",
     "EquipmentItem",

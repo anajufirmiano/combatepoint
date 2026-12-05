@@ -68,6 +68,10 @@ export const registerSchema = z
     confirm,
     accept_terms: z.boolean().optional(),
     guardian_consent: z.boolean().optional(),
+    /** Criança (menos de 12): nome completo do pai, mãe ou responsável legal. */
+    guardian_name: z.string().trim().max(120, 'Nome muito longo').optional(),
+    /** Academia: quem cadastra declara ter 18 anos ou mais. */
+    adult_declaration: z.boolean().optional(),
   })
   .superRefine((v, ctx) => {
     const need = (ok: boolean, path: string, message: string) => {
@@ -86,8 +90,14 @@ export const registerSchema = z
         }
       });
       need(!isMinor(v.birth) || !!v.guardian_consent, 'guardian_consent', 'Menores de 18 anos precisam da autorização do responsável');
+      need(
+        !isChild(v.birth) || isFullName(v.guardian_name),
+        'guardian_name',
+        'Informe o nome completo do pai, mãe ou responsável',
+      );
       return;
     }
+    need(!!v.adult_declaration, 'adult_declaration', 'Para cadastrar uma academia, você precisa ter 18 anos ou mais');
     need((v.gym_name ?? '').length >= 2, 'gym_name', 'Informe o nome da academia');
     need((v.street ?? '').length >= 2, 'street', 'Informe a rua');
     need((v.neighborhood ?? '').length >= 2, 'neighborhood', 'Informe o bairro');
@@ -106,6 +116,18 @@ export function isMinor(birth?: string): boolean {
   return age != null && age < 18;
 }
 
+/** Criança (menos de 12 anos, ECA art. 2º): o cadastro é feito pelo responsável (LGPD art. 14, § 1º). */
+export function isChild(birth?: string): boolean {
+  const age = ageFromText(birth);
+  return age != null && age < 12;
+}
+
+/** Nome e sobrenome (o mesmo critério da API). */
+export function isFullName(name?: string | null): boolean {
+  const n = (name ?? '').trim().replace(/\s+/g, ' ');
+  return n.length >= 5 && n.includes(' ');
+}
+
 const blankToNull = (v?: string) => (v && v.trim() ? v.trim() : null);
 
 /** Monta o corpo do POST /auth/register a partir do formulário. */
@@ -116,6 +138,7 @@ export function registerBody(v: RegisterValues, location: LatLng): RegisterIn {
     return {
       ...base,
       ...(isMinor(v.birth) ? { guardian_consent: !!v.guardian_consent } : {}),
+      ...(isChild(v.birth) ? { guardian_name: (v.guardian_name ?? '').trim() } : {}),
       full_name: (v.full_name ?? '').trim(),
       birth_date: parseBirthDate(v.birth),
       sex: v.sex ?? null,
@@ -126,6 +149,7 @@ export function registerBody(v: RegisterValues, location: LatLng): RegisterIn {
   }
   return {
     ...base,
+    adult_declaration: !!v.adult_declaration,
     gym: {
       name: (v.gym_name ?? '').trim(),
       street: blankToNull(v.street),

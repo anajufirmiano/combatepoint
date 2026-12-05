@@ -1,5 +1,6 @@
 import uuid
 from datetime import date
+from typing import Literal
 
 from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
 
@@ -44,8 +45,13 @@ class RegisterIn(BaseModel):
     accept_terms: bool = False
     # Atleta menor de 18: o responsável legal autoriza o cadastro (LGPD art. 14)
     guardian_consent: bool | None = None
+    # Criança (menos de 12 anos): o cadastro é feito pelo pai, mãe ou responsável
+    # legal, que se identifica pelo nome (LGPD art. 14, § 1º)
+    guardian_name: str | None = Field(default=None, max_length=120)
+    # Academia / Organizador: quem cadastra declara ter 18 anos ou mais
+    adult_declaration: bool | None = None
 
-    @field_validator("full_name", "home_gym_name")
+    @field_validator("full_name", "home_gym_name", "guardian_name")
     @classmethod
     def _strip(cls, v: str | None) -> str | None:
         return _squash(v)
@@ -74,11 +80,22 @@ class RegisterIn(BaseModel):
                 raise ValueError("Escolha pelo menos uma modalidade")
             if is_minor(self.birth_date) and not self.guardian_consent:
                 raise ValueError("Menores de 18 anos precisam da autorização do responsável legal")
+            if is_child(self.birth_date) and not _valid_guardian_name(self.guardian_name):
+                raise ValueError(GUARDIAN_NAME_REQUIRED)
+            if not is_minor(self.birth_date):
+                self.guardian_consent = None
+            if not is_child(self.birth_date):
+                self.guardian_name = None
+            self.adult_declaration = None
             if self.home_gym_id is not None:
                 self.home_gym_name = None
         else:
             if self.gym is None:
                 raise ValueError("Informe os dados da academia")
+            if not self.adult_declaration:
+                raise ValueError(ADULT_REQUIRED)
+            self.guardian_consent = None
+            self.guardian_name = None
             self.full_name = _squash(self.gym.name)
             self.birth_date = self.sex = self.modality = self.modalities = None
             self.home_gym_id = None
@@ -86,18 +103,47 @@ class RegisterIn(BaseModel):
         return self
 
 
-def is_minor(birth_date: date | None) -> bool:
-    if birth_date is None:
-        return False
+GUARDIAN_NAME_REQUIRED = (
+    "Menores de 12 anos: o cadastro é feito pelo pai, mãe ou responsável legal, "
+    "que precisa informar o nome completo"
+)
+ADULT_REQUIRED = "Para cadastrar uma academia, declare que você tem 18 anos ou mais"
+
+
+def _age(birth_date: date) -> int:
     today = date.today()
     had_birthday = (today.month, today.day) >= (birth_date.month, birth_date.day)
-    age = today.year - birth_date.year - (0 if had_birthday else 1)
-    return age < 18
+    return today.year - birth_date.year - (0 if had_birthday else 1)
+
+
+def is_minor(birth_date: date | None) -> bool:
+    """Adolescente ou criança (menos de 18 anos)."""
+    return birth_date is not None and _age(birth_date) < 18
+
+
+def is_child(birth_date: date | None) -> bool:
+    """Criança para o ECA (art. 2º) e para a LGPD (art. 14, § 1º): menos de 12 anos."""
+    return birth_date is not None and _age(birth_date) < 12
+
+
+def _valid_guardian_name(name: str | None) -> bool:
+    return bool(name) and len(name) >= 5 and " " in name
 
 
 class AcceptTermsIn(BaseModel):
     accept_terms: bool
     guardian_consent: bool | None = None
+    guardian_name: str | None = Field(default=None, max_length=120)
+    adult_declaration: bool | None = None
+
+    @field_validator("guardian_name")
+    @classmethod
+    def _strip(cls, v: str | None) -> str | None:
+        return _squash(v)
+
+
+def guardian_name_ok(name: str | None) -> bool:
+    return _valid_guardian_name(name)
 
 
 class HomeGymIn(BaseModel):
@@ -153,6 +199,11 @@ class UserOut(BaseModel):
     home_gym_name: str | None = None
     # true quando a conta ainda não aceitou a versão atual dos Termos/Política
     terms_pending: bool = False
+    # O que a tela de aceite precisa pedir além dos Termos (só com terms_pending):
+    # guardian = autorização do responsável (12 a 17 anos); child_guardian = o
+    # responsável faz o aceite e informa o nome (menos de 12); adult = quem cadastrou
+    # a academia declara ter 18 anos ou mais.
+    consent_requirement: Literal["none", "guardian", "child_guardian", "adult"] = "none"
 
 
 class AuthOut(TokenPair):
