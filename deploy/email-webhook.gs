@@ -20,9 +20,11 @@ function doPost(e) {
   } catch (err) {
     return reply({ ok: false, error: 'json inválido' });
   }
+  // Sem SECRET configurado o script recusa tudo: senão qualquer pessoa com a URL
+  // mandaria e-mail pela sua conta Google (LGPD art. 46: segurança).
   var secret = PropertiesService.getScriptProperties().getProperty('SECRET');
-  if (secret && data.secret !== secret) {
-    return reply({ ok: false, error: 'segredo inválido' });
+  if (!secret || data.secret !== secret) {
+    return reply({ ok: false, error: 'segredo inválido ou não configurado' });
   }
   if (!data.to || !data.subject || !data.text) {
     return reply({ ok: false, error: 'faltam to, subject ou text' });

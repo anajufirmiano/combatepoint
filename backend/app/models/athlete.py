@@ -2,18 +2,16 @@ import uuid
 from datetime import date
 from decimal import Decimal
 
-from sqlalchemy import CheckConstraint, Date, ForeignKey, Index, Numeric, SmallInteger, Text
+from sqlalchemy import CheckConstraint, Date, ForeignKey, Numeric, SmallInteger, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, TimestampMixin, pg_enum
 from app.models.enums import Sex
-from app.models.types import GeoPoint
 
 
 class AthleteProfile(TimestampMixin, Base):
     __tablename__ = "athlete_profiles"
     __table_args__ = (
-        Index("ix_athlete_profiles_home_location", "home_location", postgresql_using="gist"),
         CheckConstraint(
             "approx_weight_kg IS NULL OR approx_weight_kg BETWEEN 30 AND 250", name="weight_range"
         ),
@@ -28,7 +26,6 @@ class AthleteProfile(TimestampMixin, Base):
     )
     city: Mapped[str | None] = mapped_column(Text)
     neighborhood: Mapped[str | None] = mapped_column(Text)
-    home_location = mapped_column(GeoPoint(), nullable=True)
     approx_weight_kg: Mapped[Decimal | None] = mapped_column(Numeric(5, 1))
     bio: Mapped[str | None] = mapped_column(Text)
     # Opcionais no banco só por causa de contas antigas; o app sempre envia

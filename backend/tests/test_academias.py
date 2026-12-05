@@ -32,6 +32,7 @@ async def test_gym_signup_creates_gym_with_address_and_instagram(client, db):
             "email": "leao@example.com",
             "password": "senha-forte-123",
             "accept_terms": True,
+            "adult_declaration": True,
             "role": "gym",
             "gym": signup_gym(
                 "  Leão   BJJ ",
@@ -55,7 +56,13 @@ async def test_gym_signup_creates_gym_with_address_and_instagram(client, db):
 
 
 async def test_gym_signup_requires_gym_data_and_rolls_back(client, db):
-    base = {"email": "x@example.com", "password": "senha-forte-123", "role": "gym"}
+    base = {
+        "email": "x@example.com",
+        "password": "senha-forte-123",
+        "role": "gym",
+        "accept_terms": True,
+        "adult_declaration": True,
+    }
     assert (await client.post(REGISTER, json=base)).status_code == 422
     # modalidade inexistente: nem a conta nem a academia ficam gravadas
     r = await client.post(REGISTER, json={**base, "gym": signup_gym(modality_ids=[999])})

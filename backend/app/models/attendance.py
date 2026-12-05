@@ -6,7 +6,6 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, TimestampMixin, UUIDPkMixin, pg_enum
 from app.models.enums import AttendanceStatus, CheckinMethod
-from app.models.types import GeoPoint
 
 
 class Attendance(UUIDPkMixin, TimestampMixin, Base):
@@ -47,4 +46,3 @@ class Attendance(UUIDPkMixin, TimestampMixin, Base):
     checkin_method: Mapped[CheckinMethod | None] = mapped_column(
         pg_enum(CheckinMethod, "checkin_method")
     )
-    checkin_location = mapped_column(GeoPoint(), nullable=True)

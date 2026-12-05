@@ -22,7 +22,7 @@ from app.schemas.attendance import AttendanceIn, AttendanceOut, AttendeeOut, Che
 from app.services import notifications
 from app.services.athletes import modalities_out
 from app.services.blocks import blocked_user_ids, is_blocked_between
-from app.services.geo import geog_point, to_wkt_point
+from app.services.geo import geog_point
 from app.services.grading import age_of
 from app.services.storage import media_url
 
@@ -237,7 +237,6 @@ async def check_in(
                 422, f"Você precisa estar a até {settings.checkin_radius_m} m do local"
             )
         att.checkin_method = CheckinMethod.GPS
-        att.checkin_location = to_wkt_point(data.location)
     else:
         if not occ.checkin_code or not hmac.compare_digest(occ.checkin_code, data.code):
             raise HTTPException(422, "Código de check-in inválido")

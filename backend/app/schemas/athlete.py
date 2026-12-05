@@ -6,7 +6,6 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.models.enums import Sex
 from app.schemas.catalog import ModalityBrief, RankOut
-from app.schemas.common import LatLng
 
 
 class AthleteModalityIn(BaseModel):
@@ -35,7 +34,6 @@ class AthleteProfileIn(BaseModel):
     sex: Sex
     city: str | None = Field(default=None, max_length=120)
     neighborhood: str | None = Field(default=None, max_length=120)
-    home_location: LatLng | None = None
     approx_weight_kg: Decimal | None = Field(default=None, ge=30, le=250, decimal_places=1)
     bio: str | None = Field(default=None, max_length=1000)
     avatar_id: uuid.UUID | None = None
@@ -63,7 +61,6 @@ class AthleteProfileOut(BaseModel):
     sex: Sex | None = None
     city: str | None
     neighborhood: str | None
-    home_location: LatLng | None
     approx_weight_kg: Decimal | None  # oculto (None) para outros atletas
     bio: str | None
     modalities: list[AthleteModalityOut]

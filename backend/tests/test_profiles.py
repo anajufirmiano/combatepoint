@@ -14,7 +14,6 @@ ATHLETE_PROFILE = {
     "sex": "female",
     "city": "Rio de Janeiro",
     "neighborhood": "Botafogo",
-    "home_location": COPACABANA,
     "approx_weight_kg": "64.5",
     "modalities": [
         {"modality_id": 1, "rank_id": 2, "experience_months": 36},  # BJJ faixa azul
@@ -48,7 +47,8 @@ async def test_athlete_profile_upsert_and_completion(client, athlete):
     body = r.json()
     assert body["modalities"][0]["rank"]["name"] == "Azul"
     assert body["approx_weight_kg"] == "64.5"
-    assert body["home_location"] == COPACABANA
+    # Minimização: o app não guarda mais a localização de casa
+    assert "home_location" not in body
 
     me = (await client.get("/api/v1/me", headers=auth(athlete))).json()
     assert me["profile_completed"] is True
@@ -86,7 +86,6 @@ async def test_weight_visible_only_to_self_and_host_gym(client, athlete, gym_own
         await client.get(f"/api/v1/athletes/{athlete_id}", headers=auth(gym_owner))
     ).json()
     assert seen_by_athlete["approx_weight_kg"] is None
-    assert seen_by_athlete["home_location"] is None
     # Qualquer conta pode ser "academia": sem relação com o atleta, não vê peso/idade
     assert seen_by_gym["approx_weight_kg"] is None and seen_by_gym["age"] is None
 

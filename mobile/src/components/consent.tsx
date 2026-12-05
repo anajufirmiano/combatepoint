@@ -53,6 +53,15 @@ export function TermsLabel() {
 
 export const TERMS_CHECK_LABEL = 'Aceito os Termos de Uso e a Política de Privacidade';
 export const GUARDIAN_CHECK_LABEL = 'Sou o responsável legal ou tenho a autorização dele';
+export const CHILD_GUARDIAN_CHECK_LABEL = 'Sou pai, mãe ou responsável legal e autorizo o cadastro desta criança';
+export const ADULT_CHECK_LABEL = 'Declaro que tenho 18 anos ou mais';
+
+/** Textos da autorização do responsável (LGPD art. 14), em destaque no cadastro. */
+export const GUARDIAN_TEXT =
+  'Menor de 18 anos: sou o responsável legal ou tenho a autorização dele para este cadastro.';
+export const CHILD_GUARDIAN_TEXT =
+  'Menor de 12 anos: sou pai, mãe ou responsável legal desta criança, estou fazendo este cadastro por ela e autorizo o CombatePoint a tratar os dados dela como explica a Política de Privacidade.';
+export const ADULT_TEXT = 'Declaro que tenho 18 anos ou mais e que posso representar esta academia ou organização.';
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 44 },

@@ -126,6 +126,7 @@ async def register(client: AsyncClient, email: str, role: str, **extra) -> dict:
     payload = {"email": email, "password": "senha-forte-123", "role": role, "accept_terms": True}
     if role == "gym":
         payload["gym"] = signup_gym()
+        payload["adult_declaration"] = True
     else:
         payload["full_name"] = "Pessoa Teste"
         payload["birth_date"] = "1995-05-20"

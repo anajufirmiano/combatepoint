@@ -12,7 +12,7 @@
           "auth"
         ],
         "summary": "Register",
-        "description": "Cria a conta e envia um código de 6 dígitos para o e-mail. Os tokens saem no\n`/auth/verify-email`.",
+        "description": "Cria a conta e envia um código de 6 dígitos para o e-mail. Os tokens saem no\n`/auth/verify-email`. O aceite dos Termos fica no histórico com versão, data e IP.",
         "operationId": "register_api_v1_auth_register_post",
         "requestBody": {
           "content": {
@@ -438,6 +438,35 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/me/export": {
+      "get": {
+        "tags": [
+          "me"
+        ],
+        "summary": "Baixar meus dados (LGPD art. 18)",
+        "description": "Cópia gratuita de tudo o que o CombatePoint guarda sobre a conta, para acesso e\nportabilidade. Só ficam de fora segredos de segurança (senha, sessões, códigos).",
+        "operationId": "export_my_data_api_v1_me_export_get",
+        "responses": {
+          "200": {
+            "description": "JSON com todos os dados pessoais ligados à conta",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Export My Data Api V1 Me Export Get"
                 }
               }
             }
@@ -4230,6 +4259,29 @@
               }
             ],
             "title": "Guardian Consent"
+          },
+          "guardian_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guardian Name"
+          },
+          "adult_declaration": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Adult Declaration"
           }
         },
         "type": "object",
@@ -4382,16 +4434,6 @@
             ],
             "title": "Neighborhood"
           },
-          "home_location": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/LatLng"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "approx_weight_kg": {
             "anyOf": [
               {
@@ -4539,16 +4581,6 @@
             ],
             "title": "Neighborhood"
           },
-          "home_location": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/LatLng"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "approx_weight_kg": {
             "anyOf": [
               {
@@ -4585,7 +4617,6 @@
           "full_name",
           "city",
           "neighborhood",
-          "home_location",
           "approx_weight_kg",
           "bio",
           "modalities"
@@ -8798,6 +8829,29 @@
               }
             ],
             "title": "Guardian Consent"
+          },
+          "guardian_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guardian Name"
+          },
+          "adult_declaration": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Adult Declaration"
           }
         },
         "type": "object",
@@ -9208,6 +9262,17 @@
             "type": "boolean",
             "title": "Terms Pending",
             "default": false
+          },
+          "consent_requirement": {
+            "type": "string",
+            "enum": [
+              "none",
+              "guardian",
+              "child_guardian",
+              "adult"
+            ],
+            "title": "Consent Requirement",
+            "default": "none"
           }
         },
         "type": "object",

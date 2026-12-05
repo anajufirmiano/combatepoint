@@ -1,7 +1,7 @@
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Request, status
 
 from app.core.deps import DB
-from app.core.rate_limit import hit, limit_by_ip
+from app.core.rate_limit import client_ip, hit, limit_by_ip
 from app.schemas.auth import (
     AuthOut,
     ChangeEmailIn,
@@ -28,10 +28,10 @@ router = APIRouter(prefix="/auth", tags=["auth"])
     status_code=status.HTTP_201_CREATED,
     dependencies=[Depends(limit_by_ip("register", 20, 3600))],
 )
-async def register(data: RegisterIn, db: DB):
+async def register(data: RegisterIn, db: DB, request: Request):
     """Cria a conta e envia um código de 6 dígitos para o e-mail. Os tokens saem no
-    `/auth/verify-email`."""
-    return await auth.register(db, data)
+    `/auth/verify-email`. O aceite dos Termos fica no histórico com versão, data e IP."""
+    return await auth.register(db, data, client_ip(request))
 
 
 @router.post(

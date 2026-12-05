@@ -1,11 +1,12 @@
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, HTTPException, Query, Request, status
 
 from app.core.deps import DB, AthleteUser, CurrentUser, GymUser
+from app.core.rate_limit import client_ip, hit
 from app.schemas.athlete import AthleteProfileIn, AthleteProfileOut
 from app.schemas.auth import AcceptTermsIn, HomeGymIn, UserOut
 from app.schemas.event import GymAgendaItem
 from app.schemas.gym import GymOut
-from app.services import athletes, auth, gyms, occurrences
+from app.services import athletes, auth, data_export, gyms, occurrences
 
 router = APIRouter(prefix="/me", tags=["me"])
 
@@ -16,9 +17,21 @@ async def me(user: CurrentUser, db: DB):
 
 
 @router.post("/accept-terms", response_model=UserOut)
-async def accept_terms(data: AcceptTermsIn, user: CurrentUser, db: DB):
+async def accept_terms(data: AcceptTermsIn, user: CurrentUser, db: DB, request: Request):
     """Registra o aceite da versão atual dos Termos de Uso e da Política de Privacidade."""
-    return await auth.accept_terms(db, user, data)
+    return await auth.accept_terms(db, user, data, client_ip(request))
+
+
+@router.get(
+    "/export",
+    summary="Baixar meus dados (LGPD art. 18)",
+    response_description="JSON com todos os dados pessoais ligados à conta",
+)
+async def export_my_data(user: CurrentUser, db: DB) -> dict:
+    """Cópia gratuita de tudo o que o CombatePoint guarda sobre a conta, para acesso e
+    portabilidade. Só ficam de fora segredos de segurança (senha, sessões, códigos)."""
+    hit(f"export:user:{user.id}", 10, 3600)
+    return await data_export.export_user_data(db, user)
 
 
 @router.put("/home-gym", response_model=UserOut)

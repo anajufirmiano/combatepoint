@@ -43,6 +43,12 @@ services:
              --proxy-headers --forwarded-allow-ips='*'"
     volumes:
       - uploads:/app/var/uploads
+    # Registros de acesso (IP, data e hora) precisam ficar 6 meses (Marco Civil, art. 15).
+    # O log do Docker gira por tamanho: 40 arquivos de 50 MB. Veja docs/lgpd/retencao.md
+    # para arquivar os logs do Nginx/Docker por 6 meses na VPS.
+    logging:
+      driver: json-file
+      options: { max-size: "50m", max-file: "40" }
     depends_on:
       db: { condition: service_healthy }
     healthcheck:

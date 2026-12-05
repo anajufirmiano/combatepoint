@@ -1,6 +1,7 @@
 """Moderação (denúncia e bloqueio) e exclusão de conta."""
 
 import contextlib
+import logging
 import uuid
 from datetime import UTC, datetime
 
@@ -9,24 +10,40 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.core.security import verify_password
 from app.models import (
     AthleteProfile,
     Attendance,
     ContentReport,
+    Event,
     EventOccurrence,
+    GalleryPhoto,
     Gym,
     MediaAsset,
     PushDevice,
     User,
     UserBlock,
 )
-from app.models.enums import AttendanceStatus
+from app.models.enums import AttendanceStatus, ReportTargetType
 from app.schemas.moderation import ReportIn
+from app.services.mailer import send_email
 from app.services.storage import get_storage
+
+log = logging.getLogger("combatspot.moderation")
+
+_TARGETS = {
+    ReportTargetType.PHOTO: GalleryPhoto,
+    ReportTargetType.GYM: Gym,
+    ReportTargetType.EVENT: Event,
+    ReportTargetType.USER: User,
+}
 
 
 async def report(db: AsyncSession, reporter: User, data: ReportIn) -> ContentReport:
+    # Denúncia de algo que não existe só enche a fila de moderação
+    if await db.get(_TARGETS[data.target_type], data.target_id) is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Conteúdo denunciado não encontrado")
     item = ContentReport(
         reporter_id=reporter.id,
         target_type=data.target_type,
@@ -37,6 +54,25 @@ async def report(db: AsyncSession, reporter: User, data: ReportIn) -> ContentRep
     await db.commit()
     await db.refresh(item)
     return item
+
+
+def moderation_inbox() -> str:
+    return settings.moderation_email or settings.privacy_contact_email
+
+
+async def notify_moderation(item: ContentReport) -> None:
+    """Avisa a moderação por e-mail a cada denúncia (sem dados de quem denunciou)."""
+    labels = {"photo": "foto", "gym": "academia", "event": "treino", "user": "usuário"}
+    body = (
+        f"Nova denúncia no CombatePoint.\n\n"
+        f"Tipo: {labels.get(item.target_type.value, item.target_type.value)}\n"
+        f"ID do conteúdo: {item.target_id}\n"
+        f"Motivo: {item.reason}\n"
+        f"ID da denúncia: {item.id}\n\n"
+        "Analise e, se violar os Termos ou direitos de terceiros, remova o conteúdo."
+    )
+    if not await send_email(moderation_inbox(), "[CombatePoint] Nova denúncia", body):
+        log.warning("denúncia %s sem aviso por e-mail à moderação", item.id)
 
 
 async def block(db: AsyncSession, user: User, target_id: uuid.UUID) -> None:
