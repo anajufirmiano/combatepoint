@@ -1,6 +1,6 @@
 from functools import lru_cache
 
-from pydantic import model_validator
+from pydantic import PrivateAttr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DEV_JWT_SECRET = "dev-only-troque-este-segredo-em-producao-0000"
@@ -28,8 +28,11 @@ class Settings(BaseSettings):
     checkin_radius_m: int = 300
     checkin_opens_minutes_before: int = 30
 
-    # URL pública desta API (usada pelo storage local para montar links)
+    # URL pública desta API (usada pelo storage local para montar o link de envio e
+    # de exibição das fotos). Em produção, se ficar vazia ou com um valor de exemplo,
+    # é montada a partir do API_DOMAIN (o mesmo domínio que o Caddy atende).
     public_base_url: str = "http://localhost:8000"
+    api_domain: str | None = None
 
     # Armazenamento de fotos
     storage_backend: str = "local"  # local | s3 (S3, Cloudflare R2 ou MinIO)
@@ -91,6 +94,16 @@ class Settings(BaseSettings):
     # Quem é o controlador dos dados (nome/razão social e CPF/CNPJ), exigido pela LGPD art. 9º
     legal_controller: str = "CombatePoint"
 
+    # Observabilidade: requisições mais lentas que isso vão para o log como warning
+    slow_request_ms: int = 2000
+
+    # Avisos de configuração corrigida na subida (o log ainda não existe aqui)
+    _config_warnings: list[str] = PrivateAttr(default_factory=list)
+
+    @property
+    def config_warnings(self) -> list[str]:
+        return self._config_warnings
+
     @property
     def is_production(self) -> bool:
         return self.environment.lower() in ("production", "prod")
@@ -104,7 +117,40 @@ class Settings(BaseSettings):
             raise ValueError("JWT_SECRET de produção precisa ser aleatório e ter 32+ caracteres")
         if self.password_reset_debug:
             raise ValueError("PASSWORD_RESET_DEBUG não pode ficar ligado em produção")
+        self._fix_public_urls()
         return self
+
+    def _fix_public_urls(self) -> None:
+        """O app usa estas URLs para enviar e mostrar fotos: um domínio de exemplo
+        (api.seudominio.com.br) ou localhost faz o upload falhar no celular."""
+        if is_placeholder_url(self.public_base_url):
+            domain = (self.api_domain or "").strip().strip("/")
+            domain = domain.removeprefix("https://").removeprefix("http://")
+            if not domain or is_placeholder_url(domain):
+                raise ValueError(
+                    "PUBLIC_BASE_URL de produção está vazia ou com valor de exemplo "
+                    f"({self.public_base_url!r}) e não há API_DOMAIN válido para usar no lugar. "
+                    "Defina PUBLIC_BASE_URL=https://<seu domínio> no backend/.env.prod"
+                )
+            self._config_warnings.append(
+                f"PUBLIC_BASE_URL {self.public_base_url!r} é um valor de exemplo; "
+                f"usando https://{domain} (do API_DOMAIN). Corrija o backend/.env.prod."
+            )
+            self.public_base_url = f"https://{domain}"
+        if self.s3_public_base_url and is_placeholder_url(self.s3_public_base_url):
+            raise ValueError(
+                f"S3_PUBLIC_BASE_URL está com valor de exemplo ({self.s3_public_base_url!r}). "
+                "Use o domínio real do bucket ou deixe vazio (URLs assinadas)."
+            )
+
+
+PLACEHOLDER_HOSTS = ("seudominio", "seuprovedor", "example.com", "localhost", "127.0.0.1")
+
+
+def is_placeholder_url(url: str | None) -> bool:
+    """URL vazia ou de exemplo, que nenhum celular consegue acessar."""
+    value = (url or "").strip().lower()
+    return not value or any(host in value for host in PLACEHOLDER_HOSTS)
 
 
 @lru_cache

@@ -20,7 +20,12 @@ def test_production_refuses_dev_secret():
         Settings(environment="production", jwt_secret="curto")
     with pytest.raises(ValidationError):
         Settings(environment="production", jwt_secret="x" * 64, password_reset_debug=True)
-    assert Settings(environment="production", jwt_secret="x" * 64).is_production
+    # em produção também precisa de uma URL pública real (as fotos usam essa URL)
+    assert Settings(
+        environment="production",
+        jwt_secret="x" * 64,
+        public_base_url="https://combatepoint.autonflow.com.br",
+    ).is_production
 
 
 # --- Limite de tentativas --------------------------------------------------------

@@ -1,6 +1,7 @@
 import asyncio
 import contextlib
 import logging
+import time
 import uuid
 from contextlib import asynccontextmanager
 
@@ -19,6 +20,8 @@ from app.services.storage.local import LocalStorage
 
 setup_logging()
 log = logging.getLogger("combatspot.api")
+for warning in settings.config_warnings:
+    log.warning(warning)
 
 if settings.sentry_dsn:
     import sentry_sdk
@@ -81,6 +84,27 @@ async def request_context(request: Request, call_next):
     for k, v in SECURITY_HEADERS.items():
         response.headers.setdefault(k, v)
     response.headers["X-Request-ID"] = request_id
+    return response
+
+
+@app.middleware("http")
+async def slow_request_log(request: Request, call_next):
+    """Observabilidade: registra como warning toda requisição acima de SLOW_REQUEST_MS
+    (2 s por padrão), com método, rota e tempo em ms. Usa o molde da rota
+    (/api/v1/occurrences/{occurrence_id}) para não gravar ids nem query string."""
+    started = time.perf_counter()
+    response = await call_next(request)
+    elapsed_ms = (time.perf_counter() - started) * 1000
+    if elapsed_ms > settings.slow_request_ms:
+        route = request.scope.get("route")
+        path = getattr(route, "path", None) or request.url.path
+        log.warning(
+            "requisição lenta: %s %s %.0f ms (status %s)",
+            request.method,
+            path,
+            elapsed_ms,
+            response.status_code,
+        )
     return response
 
 
