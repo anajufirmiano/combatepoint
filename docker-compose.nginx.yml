@@ -1,0 +1,17 @@
+# Override para quando a VPS já tem Nginx nas portas 80/443 (no lugar do Caddy).
+# Uso:
+#   docker compose --env-file backend/.env.prod -f docker-compose.prod.yml -f docker-compose.nginx.yml up -d --build
+#
+# - O serviço "caddy" ganha o profile "caddy": com este override, o "up" sobe só
+#   "db" e "api" e não tenta ocupar as portas 80/443 do Nginx.
+# - A API fica publicada só no localhost da VPS (127.0.0.1:8000), para o Nginx
+#   fazer o proxy (proxy_pass http://127.0.0.1:8000). Ela não fica exposta à internet.
+#   No bloco do Nginx, repasse Host, X-Forwarded-For e X-Forwarded-Proto.
+
+services:
+  caddy:
+    profiles: ["caddy"]
+
+  api:
+    ports:
+      - "127.0.0.1:8000:8000"
