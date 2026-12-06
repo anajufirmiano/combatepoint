@@ -1,7 +1,7 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
-import MapView, { Circle, Marker } from 'react-native-maps';
+import MapView, { Circle, Marker } from '@/components/map';
 
 import { errorMessage } from '@/api/client';
 import { useModalities, useNotificationAreas, useSaveArea } from '@/api/queries';

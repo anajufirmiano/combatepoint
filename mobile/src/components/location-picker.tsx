@@ -1,5 +1,5 @@
 import { StyleSheet, View } from 'react-native';
-import MapView, { Marker } from 'react-native-maps';
+import MapView, { Marker } from '@/components/map';
 
 import type { LatLng } from '@/api/types';
 import { Text } from '@/components/text';

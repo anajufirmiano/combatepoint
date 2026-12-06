@@ -8,7 +8,7 @@ import {
 } from 'react-native';
 
 import { Text } from '@/components/text';
-import MapView, { Marker, type Region } from 'react-native-maps';
+import MapView, { Marker, type Region } from '@/components/map';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { type SearchQuery, useMapPins } from '@/api/queries';

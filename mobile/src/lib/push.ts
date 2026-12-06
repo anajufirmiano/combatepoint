@@ -70,15 +70,20 @@ export async function unregisterPush(): Promise<void> {
 
 /** Toque num push: chama `open` com a tela certa. Devolve a função que remove o ouvinte. */
 export async function onPushTapped(open: (href: Href) => void): Promise<() => void> {
-  const N = await load().catch(() => null);
-  if (!N) return () => undefined;
-  const handle = (r: { notification: { request: { content: { data?: Record<string, unknown> | null } } } }) => {
-    const data = r.notification.request.content.data ?? {};
-    const href = notificationHref(typeof data.type === 'string' ? data.type : undefined, data);
-    if (href) open(href);
-  };
-  const last = await N.getLastNotificationResponseAsync().catch(() => null);
-  if (last) handle(last);
-  const sub = N.addNotificationResponseReceivedListener(handle);
-  return () => sub.remove();
+  try {
+    const N = await load();
+    if (!N) return () => undefined;
+    const handle = (r: { notification: { request: { content: { data?: Record<string, unknown> | null } } } }) => {
+      const data = r.notification.request.content.data ?? {};
+      const href = notificationHref(typeof data.type === 'string' ? data.type : undefined, data);
+      if (href) open(href);
+    };
+    const last = await N.getLastNotificationResponseAsync().catch(() => null);
+    if (last) handle(last);
+    const sub = N.addNotificationResponseReceivedListener(handle);
+    return () => sub.remove();
+  } catch {
+    // Push nunca pode derrubar o app (ex.: Android sem google-services.json).
+    return () => undefined;
+  }
 }

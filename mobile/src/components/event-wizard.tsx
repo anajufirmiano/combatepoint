@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
-import MapView, { Marker } from 'react-native-maps';
+import MapView, { Marker } from '@/components/map';
 
 import { useEquipment, useModalities } from '@/api/queries';
 import type { AccessMode, Gym, PriceType, SkillLevel, TrainingType } from '@/api/types';
