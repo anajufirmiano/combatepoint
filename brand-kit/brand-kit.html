@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CombatePoint · Brand Kit</title>
+<link rel="icon" href="avatar-gmail.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+  :root {
+    --bg: #071113; --surface: #0D191C; --elev: #152326; --border: #273638; --border-strong: #5F6F72;
+    --petrol: #2C6B75; --amber: #F0B34A; --bone: #EDE6DE; --mist: #9DAFB2;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--bone); font: 400 15px/21px Inter, system-ui, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 48px 24px 80px; }
+  h1, h2, h3 { font-family: 'Space Grotesk', sans-serif; margin: 0; }
+  h1 { font-size: 40px; line-height: 44px; letter-spacing: -0.02em; }
+  h2 { font-size: 26px; letter-spacing: -0.5px; margin: 56px 0 6px; }
+  h3 { font-size: 15px; font-weight: 600; margin: 0 0 12px; color: var(--mist); text-transform: uppercase; letter-spacing: .06em; font-family: Inter, sans-serif; }
+  p.lead { color: var(--mist); margin: 0 0 24px; }
+  .hero { display: flex; gap: 32px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding-bottom: 32px; border-bottom: 3px solid var(--amber); }
+  .hero img { height: 72px; }
+  .slogan { color: var(--mist); margin-top: 8px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; margin-bottom: 20px; }
+  .sw { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+  .sw .chip { height: 84px; display: flex; align-items: flex-end; padding: 10px; font: 600 13px 'Space Grotesk'; }
+  .sw .meta { padding: 10px 12px 12px; }
+  .sw b { display: block; font-weight: 600; }
+  .sw code { font: 600 13px 'Space Grotesk'; color: var(--bone); cursor: pointer; }
+  .sw small { display: block; color: var(--mist); font-size: 12px; line-height: 17px; margin-top: 4px; }
+  .rule { background: var(--elev); border-left: 4px solid var(--amber); padding: 14px 16px; border-radius: 6px; margin: 16px 0 24px; }
+  .type { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 8px 20px; }
+  .type div { display: flex; gap: 20px; align-items: baseline; padding: 14px 0; border-bottom: 1px solid var(--border); }
+  .type div:last-child { border: 0; }
+  .type span { width: 170px; flex: none; color: var(--mist); font-size: 13px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+  .card .stage { border-radius: 8px; display: flex; align-items: center; justify-content: center; min-height: 180px; margin-bottom: 12px; background: var(--bg); }
+  .card .stage.light { background: #EEF1F1; }
+  .card .stage.check { background: repeating-conic-gradient(#1a272a 0 25%, #0f1b1e 0 50%) 0 0/20px 20px; }
+  .card img { max-width: 100%; max-height: 220px; display: block; }
+  .card a { color: var(--amber); font-weight: 600; text-decoration: none; }
+  .card small { color: var(--mist); display: block; margin-top: 4px; }
+  .circle { width: 180px; height: 180px; border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 2px var(--amber); }
+  .circle img { width: 100%; height: 100%; max-height: none; }
+  .avatars { display: flex; gap: 20px; align-items: center; }
+  .avatars .s { width: 40px; height: 40px; border-radius: 50%; }
+  .dont { columns: 2; color: var(--mist); padding-left: 18px; }
+  .dont li { margin-bottom: 6px; }
+  .name { font-family: 'Space Grotesk'; font-weight: 700; }
+  .ok { color: #8FD67E; } .no { color: #FF7A8A; text-decoration: line-through; }
+  footer { margin-top: 64px; color: var(--mist); font-size: 13px; }
+  @media (max-width: 640px) { .dont { columns: 1; } .type span { width: 110px; } }
+</style>
+</head>
+<body>
+<main>
+  <section class="hero">
+    <div>
+      <img src="logo-horizontal.svg" alt="CombatePoint">
+      <div class="slogan">Seu próximo treino está no mapa.</div>
+    </div>
+    <div style="text-align:right;color:var(--mist);font-size:13px">Brand Kit <b style="color:var(--bone)">Petróleo &amp; Âmbar</b><br>Dark Mode · Logo Tatame · dez 2026</div>
+  </section>
+
+  <h2>Cores</h2>
+  <p class="lead">Exatamente os tokens de <code>mobile/src/lib/theme.ts</code>. Clique no código para copiar.</p>
+  <div class="rule"><b>Quente é ação, frio é categoria.</b> 60% Asfalto Petróleo · 30% superfícies e Petróleo · 10% Âmbar.</div>
+
+  <h3>Base e superfícies</h3>
+  <div class="grid">
+    <div class="sw"><div class="chip" style="background:#071113;border-bottom:1px solid #273638">Aa</div><div class="meta"><b>Asfalto Petróleo</b><code>#071113</code><small>background · telas, mapa, splash, ícone</small></div></div>
+    <div class="sw"><div class="chip" style="background:#0D191C">Aa</div><div class="meta"><b>Petróleo Card</b><code>#0D191C</code><small>surface · cards, tab bar</small></div></div>
+    <div class="sw"><div class="chip" style="background:#152326">Aa</div><div class="meta"><b>Petróleo Modal</b><code>#152326</code><small>surfaceElevated · modais, menus</small></div></div>
+    <div class="sw"><div class="chip" style="background:#273638">Aa</div><div class="meta"><b>Linha</b><code>#273638</code><small>border · divisores</small></div></div>
+    <div class="sw"><div class="chip" style="background:#5F6F72">Aa</div><div class="meta"><b>Linha Forte</b><code>#5F6F72</code><small>borderStrong · inputs (3,6:1)</small></div></div>
+  </div>
+
+  <h3>Marca e ação</h3>
+  <div class="grid">
+    <div class="sw"><div class="chip" style="background:#F0B34A;color:#071113">Aa 10,2:1</div><div class="meta"><b>Âmbar</b><code>#F0B34A</code><small>primary · CTA, foco, tab ativa, centro do logo. Texto sempre #071113</small></div></div>
+    <div class="sw"><div class="chip" style="background:#D69A30;color:#071113">Aa 7,8:1</div><div class="meta"><b>Âmbar Pressionado</b><code>#D69A30</code><small>primaryPressed</small></div></div>
+    <div class="sw"><div class="chip" style="background:#2C6B75;color:#EDE6DE">Aa</div><div class="meta"><b>Petróleo</b><code>#2C6B75</code><small>secondary · capas, convites</small></div></div>
+  </div>
+
+  <h3>Modalidades</h3>
+  <div class="grid">
+    <div class="sw"><div class="chip" style="background:#5ECBAE;color:#071113">● Grappling</div><div class="meta"><b>Verde Tatame</b><code>#5ECBAE</code><small>círculo · Jiu-Jitsu, Luta Livre, Judô, Wrestling</small></div></div>
+    <div class="sw"><div class="chip" style="background:#7AB4FF;color:#071113">◆ Trocação</div><div class="meta"><b>Azul Córner</b><code>#7AB4FF</code><small>losango · Muay Thai, Boxe, Taekwondo, MMA</small></div></div>
+  </div>
+
+  <h3>Texto e status</h3>
+  <div class="grid">
+    <div class="sw"><div class="chip" style="background:#EDE6DE;color:#071113">Aa</div><div class="meta"><b>Osso</b><code>#EDE6DE</code><small>textPrimary · 15,5:1</small></div></div>
+    <div class="sw"><div class="chip" style="background:#9DAFB2;color:#071113">Aa</div><div class="meta"><b>Névoa</b><code>#9DAFB2</code><small>textSecondary · 8,4:1</small></div></div>
+    <div class="sw"><div class="chip" style="background:#FF7A8A;color:#071113">Erro</div><div class="meta"><b>Vermelho Alerta</b><code>#FF7A8A</code><small>accent · erro, cancelado, lotado</small></div></div>
+    <div class="sw"><div class="chip" style="background:#8FD67E;color:#071113">Livre</div><div class="meta"><b>Sucesso</b><code>#8FD67E</code><small>success · entrada gratuita</small></div></div>
+    <div class="sw"><div class="chip" style="background:#FFD36B;color:#071113">Aprovação</div><div class="meta"><b>Aviso</b><code>#FFD36B</code><small>warning · nunca botão preenchido</small></div></div>
+    <div class="sw"><div class="chip" style="background:#8EC9D3;color:#071113">Info</div><div class="meta"><b>Info</b><code>#8EC9D3</code><small>info</small></div></div>
+  </div>
+
+  <h2>Tipografia</h2>
+  <p class="lead">Space Grotesk para presença, Inter para leitura. Google Fonts, licença OFL.</p>
+  <div class="type">
+    <div><span>Display · SG 700 · 32</span><b style="font:700 32px/36px 'Space Grotesk';letter-spacing:-.02em">Open mat hoje, 19h</b></div>
+    <div><span>Título · SG 700 · 26</span><b style="font:700 26px/30px 'Space Grotesk';letter-spacing:-.5px">Treinos perto de você</b></div>
+    <div><span>Cabeçalho · SG 600 · 19</span><b style="font:600 19px/24px 'Space Grotesk'">Academia Tatame Centro</b></div>
+    <div><span>Números · SG 600 tabular</span><b style="font:600 19px 'Space Grotesk';font-variant-numeric:tabular-nums">19:30 · 2,4 km · 12/20</b></div>
+    <div><span>Corpo · Inter 400 · 15</span><p style="margin:0">Leve kimono e respeite as regras da casa. O professor confirma sua vaga.</p></div>
+    <div><span>Legenda · Inter 400 · 13</span><p style="margin:0;font-size:13px;color:var(--mist)">Atualizado há 5 min · Jiu-Jitsu</p></div>
+    <div><span>Rótulo · Inter 600 · 12</span><p style="margin:0;font:600 12px Inter;letter-spacing:.6px;text-transform:uppercase;color:var(--mist)">Entrada gratuita</p></div>
+  </div>
+
+  <h3 style="margin-top:28px">Escrita da marca</h3>
+  <p><span class="name ok">CombatePoint</span> &nbsp; <span class="no">COMBATEPOINT</span> &nbsp; <span class="no">Combate Point</span> &nbsp; <span class="no">Combatepoint</span></p>
+  <p style="color:var(--mist)">Uma palavra, C e P maiúsculos. Slogan: <i>Seu próximo treino está no mapa.</i></p>
+
+  <h2>Logo e arquivos</h2>
+  <p class="lead">Logo Tatame: quatro tatames em giro horário ao redor do meio-tatame âmbar.</p>
+  <div class="cards">
+    <div class="card"><div class="stage"><img src="logo-horizontal-dark.png" alt=""></div><a href="logo-horizontal-dark.png" download>logo-horizontal-dark.png</a><small>2400 × 800 · fundo #071113</small></div>
+    <div class="card"><div class="stage check"><img src="logo-horizontal-transparent.png" alt=""></div><a href="logo-horizontal-transparent.png" download>logo-horizontal-transparent.png</a><small>2024 × 480 · sem fundo, para fundos escuros</small></div>
+    <div class="card"><div class="stage"><img src="logo-horizontal.svg" alt="" style="width:85%"></div><a href="logo-horizontal.svg" download>logo-horizontal.svg</a><small>vetor oficial · wordmark em curvas</small></div>
+    <div class="card"><div class="stage light"><img src="svg/tatame-horizontal-mono-preto.svg" alt="" style="width:85%"></div><a href="svg/tatame-horizontal-mono-preto.svg" download>svg/tatame-horizontal-mono-preto.svg</a><small>para fundos claros</small></div>
+    <div class="card"><div class="stage"><img src="icon-app-1024.png" alt="" style="width:160px;border-radius:22%"></div><a href="icon-app-1024.png" download>icon-app-1024.png</a><small>cópia exata do ícone do app</small></div>
+    <div class="card"><div class="stage"><img src="splash-screen.png" alt="" style="height:220px"></div><a href="splash-screen.png" download>splash-screen.png</a><small>1284 × 2778 · como o app abre</small></div>
+  </div>
+
+  <h2>Foto de perfil do e-mail</h2>
+  <p class="lead">Para a conta Google que envia o código. O símbolo ocupa 54% e nenhuma ponta encosta no recorte circular.</p>
+  <div class="cards">
+    <div class="card">
+      <div class="stage" style="gap:24px">
+        <div class="circle"><img src="avatar-gmail-1024.png" alt=""></div>
+        <div class="avatars"><img class="s" src="avatar-gmail-512.png" alt=""></div>
+      </div>
+      <a href="avatar-gmail-1024.png" download>avatar-gmail-1024.png</a> · <a href="avatar-gmail-512.png" download>512</a> · <a href="avatar-gmail.svg" download>SVG</a>
+      <small>myaccount.google.com › Informações pessoais › Foto</small>
+    </div>
+    <div class="card"><div class="stage light"><img src="previews/email-verificacao.png" alt="" style="max-height:320px"></div><a href="previews/email-verificacao.png">previews/email-verificacao.png</a><small>e-mail do código de 6 dígitos, sem imagens externas</small></div>
+  </div>
+
+  <h2>O que não fazer</h2>
+  <ul class="dont">
+    <li>Girar, espelhar ou deitar o símbolo</li>
+    <li>Trocar o âmbar do centro por cores de categoria</li>
+    <li>Colocar o símbolo dentro de pino de mapa</li>
+    <li>Texto branco sobre o Âmbar (1,8:1): use #071113</li>
+    <li>Aviso amarelo como botão preenchido</li>
+    <li>Sombra, contorno, gradiente ou 3D no logo</li>
+    <li>Logo sobre foto sem escurecer (mín. 60% de #071113)</li>
+    <li>Voltar ao preto + vermelho de MMA, neon ou laranja</li>
+  </ul>
+
+  <footer>Fonte da verdade: mobile/src/lib/theme.ts, mobile/app.json, mobile/assets/images e docs/brand. Detalhes em BRAND-KIT.md.</footer>
+</main>
+<script>
+  document.querySelectorAll('.sw code').forEach(c => c.addEventListener('click', () => {
+    navigator.clipboard && navigator.clipboard.writeText(c.textContent);
+    const t = c.textContent; c.textContent = 'copiado'; setTimeout(() => c.textContent = t, 900);
+  }));
+</script>
+</body>
+</html>

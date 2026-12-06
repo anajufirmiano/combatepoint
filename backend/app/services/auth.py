@@ -49,7 +49,8 @@ from app.schemas.auth import (
     is_minor,
 )
 from app.services import athletes, grading, gyms
-from app.services.mailer import send_email, text_to_html
+from app.services.email_templates import code_email_html
+from app.services.mailer import send_email
 
 log = logging.getLogger("combatspot.auth")
 
@@ -321,13 +322,7 @@ def _code_email(name: str | None, intro: str, code: str, minutes: int, footer: s
     first = name.split()[0] if name else ""
     hello = f"Olá{', ' + first if first else ''}!"
     text = f"{hello}\n\n{intro} {code}. Ele vale por {minutes} minutos.\n\n{footer}"
-    html_body = text_to_html(f"{hello}\n\n{intro}").replace(
-        "</div>",
-        '<p style="font-size:30px;font-weight:bold;letter-spacing:6px;margin:16px 0">'
-        f"{code}</p><p>Ele vale por {minutes} minutos.</p>"
-        f'<p style="color:#5F6F72">{footer}</p></div>',
-    )
-    return text, html_body
+    return text, code_email_html(hello, intro, code, minutes, footer)
 
 
 async def forgot_password(db: AsyncSession, data: ForgotPasswordIn) -> ForgotPasswordOut:
