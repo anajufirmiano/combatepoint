@@ -68,6 +68,14 @@
           "color": "#F0B34A",
           "defaultChannel": "default"
         }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "extraProguardRules": "# WorkManager/Room acham o banco por reflexão (Classe_Impl); sem isto o R8 remove e o app fecha ao abrir.\n-keep class * extends androidx.room.RoomDatabase { <init>(); }\n-keep class androidx.work.impl.WorkDatabase_Impl { *; }\n-keep class androidx.work.impl.** { *; }"
+          }
+        }
       ]
     ],
     "experiments": {
