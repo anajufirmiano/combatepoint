@@ -27,8 +27,10 @@
       "predictiveBackGestureEnabled": false,
       "package": "br.com.autonflow.combatepoint",
       "permissions": [
-        "ACCESS_COARSE_LOCATION",
-        "ACCESS_FINE_LOCATION"
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO"
       ]
     },
     "plugins": [
@@ -77,6 +79,17 @@
     "platforms": [
       "ios",
       "android"
-    ]
+    ],
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "54cd17a6-40d5-45fb-aab2-ac4835561156"
+      }
+    },
+    "owner": "anajufirmiano"
   }
 }
