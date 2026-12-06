@@ -67,7 +67,7 @@ que tiver e complemente depois (a resolução permite).
 > Olá, [nome]. Em [data], identificamos [o que aconteceu, em uma frase]. Os dados envolvidos
 > foram: [lista]. Sua senha [não foi / pode ter sido] exposta. Já fizemos: [medidas].
 > Recomendamos que você: [trocar a senha no app; desconfiar de e-mails pedindo código].
-> Dúvidas: [e-mail de privacidade]. [Nome do controlador].
+> Dúvidas: anajuliafirmiano1@gmail.com. Ana Júlia Ferreira Firmiano (CombatePoint).
 
 Para menores de 18 anos, o aviso vai para o e-mail da conta (que, no caso de criança, é do
 responsável que fez o cadastro).
@@ -78,11 +78,11 @@ responsável que fez o cadastro).
 - **Guarde o registro do incidente por pelo menos 5 anos**, mesmo que não tenha comunicado.
 - Se a ANPD pedir complementos, responda no prazo indicado por ela.
 
-## Contatos (preencha)
+## Contatos
 
 | Papel | Nome | Contato |
 |---|---|---|
-| Controlador | _a preencher_ | _a preencher_ |
-| Encarregado / privacidade | _a preencher_ | _a preencher_ |
-| Advogado(a) | _a preencher_ | _a preencher_ |
-| Suporte da VPS | _a preencher_ | _a preencher_ |
+| Controladora | Ana Júlia Ferreira Firmiano (pessoa física, sem CNPJ/MEI nesta fase), Itaboraí, RJ | anajuliafirmiano1@gmail.com · telefone/WhatsApp: com a controladora (fora do repositório) |
+| Encarregada / privacidade | Ana Júlia Ferreira Firmiano | anajuliafirmiano1@gmail.com · telefone/WhatsApp: com a controladora (fora do repositório) |
+| Advogado(a) | Ainda não contratado(a) nesta fase | Num incidente, procurar advogado(a) de proteção de dados (OAB/RJ) logo na primeira hora |
+| Suporte da VPS | DigitalOcean, LLC | Painel da DigitalOcean → Support (cloud.digitalocean.com/support) · abuso: abuse@digitalocean.com |

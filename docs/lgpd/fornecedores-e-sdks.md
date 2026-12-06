@@ -12,7 +12,7 @@ de cada um e guarde uma cópia (PDF) com a data.
 
 | Fornecedor | Para quê | Dados | Fora do Brasil? | Situação |
 |---|---|---|---|---|
-| Provedor da VPS (_qual?_) | API, banco, fotos locais, logs | Todos | _depende_ | **Depende de você:** nome da empresa e DPA |
+| DigitalOcean, LLC (VPS) | API, banco, fotos locais, logs | Todos | Sim (a DigitalOcean não tem data center no Brasil) | **Depende de você:** aceitar e guardar o DPA da DigitalOcean (digitalocean.com/legal/data-processing-agreement) |
 | Google (Apps Script + Gmail) | E-mails de código | E-mail, nome, código | Sim (EUA) | **Atenção:** conta Gmail pessoal não tem DPA. Para ter, use Google Workspace (com o adendo de tratamento de dados) ou um serviço de e-mail transacional com DPA |
 | Expo (650 Industries) + Google FCM + Apple APNs | Notificações push | Token do aparelho, texto do aviso | Sim (EUA) | Confira o DPA da Expo |
 | Google Maps (Android) / Apple Maps (iOS) | Mapa dentro do app | Região vista no mapa, dados técnicos | Sim | Termos do Google Maps Platform / Apple Developer; a chave do Google Maps para o build Android ainda vai ser criada |
