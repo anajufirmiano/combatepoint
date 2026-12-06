@@ -31,11 +31,11 @@ estão em dois lugares:
 2. **Log do Nginx** na VPS: no Ubuntu/Debian, o `logrotate` padrão do Nginx guarda só
    **14 dias**. Mude em `/etc/logrotate.d/nginx`:
    ```
-   rotate 180
+   rotate 190
    daily
    compress
    ```
-   Depois de 6 meses, pode apagar: guardar além do necessário também é risco.
+   Depois de 6 meses e alguns dias, pode apagar: guardar além do necessário também é risco.
 
 ## Backups
 

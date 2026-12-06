@@ -36,7 +36,7 @@ Legenda: **Feito** · **Não se aplica** · **Depende de você**
 | 25 | Contato de privacidade | Feito | Rodapé e Política mostram controlador, encarregado e e-mail a partir do `.env.prod`. Controladora e encarregada: Ana Júlia Ferreira Firmiano (pessoa física, sem CNPJ/MEI nesta fase), Itaboraí/RJ; e-mail de privacidade e moderação: anajuliafirmiano1@gmail.com. |
 | 26 | Nome, CNPJ e endereço da empresa | Não se aplica | O app não vende nada (Decreto 7.962 é para comércio eletrônico). |
 | 27 | Política e termos em PT com link no rodapé | Feito | As duas páginas têm rodapé com links e contato. Links no cadastro, na tela de aceite e em Configurações. Não existe site além delas. |
-| 28 | Prazo de guarda e exclusão automática | Feito | Job diário (`retention.py`) e tabela na Política. Logrotate do Nginx na VPS ajustado para 6 meses. |
+| 28 | Prazo de guarda e exclusão automática | Feito | Job diário (`retention.py`) e tabela na Política. Logrotate do Nginx na VPS ajustado para 190 dias (6 meses com margem). |
 | 29 | Dark patterns | Feito | Caixas desmarcadas, "Excluir conta" visível em Configurações, sem contagem regressiva ou urgência falsa. |
 | 30 | Aviso de conteúdo gerado por IA | Não se aplica | O app não mostra conteúdo de IA. |
 | 31 | Direito de uso de imagens, fontes e textos | Feito | Fontes OFL, ícones do sistema e fotos enviadas pelos usuários. O logo foi feito com IA: registrar a marca no INPI. |
