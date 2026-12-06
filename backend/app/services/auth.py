@@ -18,6 +18,7 @@ from app.core.security import (
 )
 from app.models import (
     AthleteProfile,
+    ConsentRecord,
     EmailVerificationCode,
     Gym,
     PasswordResetCode,
@@ -26,6 +27,8 @@ from app.models import (
 )
 from app.models.enums import UserRole
 from app.schemas.auth import (
+    ADULT_REQUIRED,
+    GUARDIAN_NAME_REQUIRED,
     AcceptTermsIn,
     AuthOut,
     ChangeEmailIn,
@@ -41,6 +44,8 @@ from app.schemas.auth import (
     TokenPair,
     UserOut,
     VerifyEmailIn,
+    guardian_name_ok,
+    is_child,
     is_minor,
 )
 from app.services import athletes, grading, gyms
@@ -62,10 +67,56 @@ async def profile_completed(db: AsyncSession, user: User) -> bool:
     return bool(await db.scalar(stmt))
 
 
+async def _has_consent(db: AsyncSession, user: User, kind: str) -> bool:
+    stmt = select(exists().where(ConsentRecord.user_id == user.id, ConsentRecord.kind == kind))
+    return bool(await db.scalar(stmt))
+
+
+async def consent_requirement(db: AsyncSession, user: User) -> str:
+    """O que falta, além dos Termos, para esta conta aceitar a versão atual."""
+    if user.role != UserRole.ATHLETE:
+        return "none" if await _has_consent(db, user, "adult") else "adult"
+    birth = await db.scalar(
+        select(AthleteProfile.birth_date).where(AthleteProfile.user_id == user.id)
+    )
+    if is_child(birth):
+        stmt = select(
+            exists().where(
+                ConsentRecord.user_id == user.id,
+                ConsentRecord.kind == "guardian",
+                ConsentRecord.detail.is_not(None),
+            )
+        )
+        if not await db.scalar(stmt):
+            return "child_guardian"
+    if is_minor(birth) and user.guardian_consent_at is None:
+        return "guardian"
+    return "none"
+
+
+def record_consent(
+    db: AsyncSession,
+    user: User,
+    kind: str,
+    now: datetime,
+    ip: str | None,
+    *,
+    version: str | None = None,
+    detail: str | None = None,
+) -> None:
+    """Grava um aceite no histórico (nunca sobrescreve os anteriores)."""
+    db.add(
+        ConsentRecord(
+            user_id=user.id, kind=kind, version=version, accepted_at=now, ip=ip, detail=detail
+        )
+    )
+
+
 async def user_out(db: AsyncSession, user: User) -> UserOut:
     home_gym_name = user.home_gym_name
     if user.home_gym_id is not None:
         home_gym_name = await db.scalar(select(Gym.name).where(Gym.id == user.home_gym_id))
+    pending = user.terms_version != settings.terms_version
     return UserOut(
         id=user.id,
         email=user.email,
@@ -74,7 +125,8 @@ async def user_out(db: AsyncSession, user: User) -> UserOut:
         profile_completed=await profile_completed(db, user),
         home_gym_id=user.home_gym_id,
         home_gym_name=home_gym_name,
-        terms_pending=user.terms_version != settings.terms_version,
+        terms_pending=pending,
+        consent_requirement=await consent_requirement(db, user) if pending else "none",
     )
 
 
@@ -92,27 +144,34 @@ async def set_home_gym(db: AsyncSession, user: User, data: HomeGymIn) -> UserOut
     return await user_out(db, user)
 
 
-async def accept_terms(db: AsyncSession, user: User, data: AcceptTermsIn) -> UserOut:
+async def accept_terms(
+    db: AsyncSession, user: User, data: AcceptTermsIn, ip: str | None = None
+) -> UserOut:
     """Contas antigas (ou após nova versão dos Termos) aceitam aqui."""
+
+    def refuse(msg: str) -> HTTPException:
+        return HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, msg)
+
     if not data.accept_terms:
-        raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_CONTENT,
-            "Aceite os Termos de Uso e a Política de Privacidade",
-        )
+        raise refuse("Aceite os Termos de Uso e a Política de Privacidade")
     now = datetime.now(UTC)
-    if user.role == UserRole.ATHLETE:
-        birth = await db.scalar(
-            select(AthleteProfile.birth_date).where(AthleteProfile.user_id == user.id)
-        )
-        if is_minor(birth) and not data.guardian_consent and user.guardian_consent_at is None:
-            raise HTTPException(
-                status.HTTP_422_UNPROCESSABLE_CONTENT,
-                "Menores de 18 anos precisam da autorização do responsável legal",
-            )
-        if data.guardian_consent:
-            user.guardian_consent_at = now
+    need = await consent_requirement(db, user)
+    if need == "adult":
+        if not data.adult_declaration:
+            raise refuse(ADULT_REQUIRED)
+        record_consent(db, user, "adult", now, ip)
+    elif need == "child_guardian":
+        if not data.guardian_consent or not guardian_name_ok(data.guardian_name):
+            raise refuse(GUARDIAN_NAME_REQUIRED)
+    elif need == "guardian" and not data.guardian_consent:
+        raise refuse("Menores de 18 anos precisam da autorização do responsável legal")
+    if need in ("guardian", "child_guardian"):
+        user.guardian_consent_at = now
+        detail = data.guardian_name if need == "child_guardian" else None
+        record_consent(db, user, "guardian", now, ip, detail=detail)
     user.terms_version = settings.terms_version
     user.terms_accepted_at = now
+    record_consent(db, user, "terms", now, ip, version=settings.terms_version)
     await db.commit()
     return await user_out(db, user)
 
@@ -133,7 +192,7 @@ async def _issue_tokens(db: AsyncSession, user: User) -> TokenPair:
     )
 
 
-async def register(db: AsyncSession, data: RegisterIn) -> RegisterOut:
+async def register(db: AsyncSession, data: RegisterIn, ip: str | None = None) -> RegisterOut:
     taken = await db.scalar(select(exists().where(User.email == data.email)))
     if taken:
         raise HTTPException(status.HTTP_409_CONFLICT, "E-mail já cadastrado")
@@ -154,6 +213,13 @@ async def register(db: AsyncSession, data: RegisterIn) -> RegisterOut:
     )
     db.add(user)
     await db.flush()
+    # Prova do aceite (LGPD art. 8º, § 2º): versão, data/hora e IP, um registro por aceite
+    now = user.terms_accepted_at
+    record_consent(db, user, "terms", now, ip, version=settings.terms_version)
+    if data.guardian_consent:
+        record_consent(db, user, "guardian", now, ip, detail=data.guardian_name)
+    if data.adult_declaration:
+        record_consent(db, user, "adult", now, ip)
     if data.gym is not None:
         # Conta e academia nascem juntas: se a academia falhar, nada é gravado
         await gyms.create_gym(db, user, data.gym, commit=False)

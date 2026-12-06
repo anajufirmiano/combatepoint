@@ -1,14 +1,13 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import * as Location from 'expo-location';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { z } from 'zod';
 
 import { errorMessage } from '@/api/client';
 import { useAthleteProfile, useModalities, useSaveAthleteProfile } from '@/api/queries';
-import type { AthleteProfile, LatLng, Modality } from '@/api/types';
+import type { AthleteProfile, Modality } from '@/api/types';
 import { AvatarPicker } from '@/components/avatar-picker';
 import { BirthDateField, SexPicker } from '@/components/athlete-fields';
 import { type AthleteModalityValue, AthleteModalityPicker, missingGraduation } from '@/components/modality-picker';
@@ -50,7 +49,6 @@ function Form({ profile, modalities }: { profile: AthleteProfile; modalities: Mo
   const router = useRouter();
   const save = useSaveAthleteProfile();
   const [avatar, setAvatar] = useState({ id: profile.avatar_id ?? null, uri: profile.avatar_url ?? null });
-  const [home, setHome] = useState<LatLng | null>(profile.home_location);
   const [selected, setSelected] = useState<AthleteModalityValue[]>(
     profile.modalities.map((m) => ({
       modality_id: m.modality.id,
@@ -73,16 +71,6 @@ function Form({ profile, modalities }: { profile: AthleteProfile; modalities: Mo
     },
   });
   const birth = useWatch({ control, name: 'birth' });
-
-  const updateLocation = async () => {
-    const { status } = await Location.requestForegroundPermissionsAsync();
-    if (status !== 'granted') {
-      Alert.alert('Sem acesso à localização', 'Libere nas configurações do aparelho.');
-      return;
-    }
-    const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-    setHome({ lat: pos.coords.latitude, lng: pos.coords.longitude });
-  };
 
   const onSubmit = handleSubmit(async (v) => {
     if (!selected.length) {
@@ -110,7 +98,6 @@ function Form({ profile, modalities }: { profile: AthleteProfile; modalities: Mo
         neighborhood: blankToNull(v.neighborhood),
         bio: blankToNull(v.bio),
         approx_weight_kg: v.weight?.trim() ? parseDecimal(v.weight) : null,
-        home_location: home,
         avatar_id: avatar.id,
         modalities: valid,
       });
@@ -196,12 +183,6 @@ function Form({ profile, modalities }: { profile: AthleteProfile; modalities: Mo
 
         <SectionTitle>Modalidades e graduações</SectionTitle>
         <AthleteModalityPicker modalities={modalities} value={selected} onChange={setSelected} age={ageFromText(birth)} />
-
-        <SectionTitle>Localização</SectionTitle>
-        <Text style={font.caption}>
-          {home ? 'Usada para mostrar treinos perto de você. Só você vê.' : 'Sem localização salva: o mapa abre no Rio.'}
-        </Text>
-        <Button title={home ? 'Atualizar para onde estou agora' : 'Usar minha localização'} variant="secondary" onPress={updateLocation} />
 
         {error ? <Text style={styles.error}>{error}</Text> : null}
         <Button title="Salvar" onPress={() => onSubmit()} loading={save.isPending} />

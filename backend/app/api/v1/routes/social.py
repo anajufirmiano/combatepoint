@@ -2,7 +2,7 @@
 
 import uuid
 
-from fastapi import APIRouter, Query, status
+from fastapi import APIRouter, BackgroundTasks, Query, status
 
 from app.core.deps import DB, AthleteUser, CurrentUser
 from app.core.rate_limit import hit
@@ -116,9 +116,10 @@ async def mark_read(data: MarkReadIn, user: CurrentUser, db: DB):
     status_code=status.HTTP_201_CREATED,
     tags=["moderation"],
 )
-async def report(data: ReportIn, user: CurrentUser, db: DB):
+async def report(data: ReportIn, user: CurrentUser, db: DB, background: BackgroundTasks):
     hit(f"report:user:{user.id}", 20, 3600)
     item = await account.report(db, user, data)
+    background.add_task(account.notify_moderation, item)
     return ReportOut(id=item.id, status=item.status.value, created_at=item.created_at)
 
 

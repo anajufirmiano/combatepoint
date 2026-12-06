@@ -99,6 +99,7 @@ describe('validação dos formulários', () => {
     state: 'rj',
     modality_ids: [1],
     instagram: '@leao.bjj',
+    adult_declaration: true,
   };
 
   it('atleta exige nome, senha de 8+ e confirmação igual', () => {
@@ -479,12 +480,14 @@ describe('cadastro', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Paga antes (Pix direto)' }));
     await fireEvent.changeText(screen.getByLabelText('Chave Pix da academia (opcional)'), ' pix@leao.com ');
     await fillAccess();
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Declaro que tenho 18 anos ou mais' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Criar conta' }));
     await waitFor(() => expect(mockReplace).toHaveBeenCalledWith(expect.objectContaining({ pathname: '/verify-email' })));
     expect(mockPost).toHaveBeenCalledWith('/api/v1/auth/register', {
       body: {
         role: 'gym',
         accept_terms: true,
+        adult_declaration: true,
         email: 'ana@example.com',
         password: 'senha-forte-123',
         gym: {

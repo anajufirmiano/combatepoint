@@ -16,7 +16,7 @@ export interface paths {
         /**
          * Register
          * @description Cria a conta e envia um código de 6 dígitos para o e-mail. Os tokens saem no
-         *     `/auth/verify-email`.
+         *     `/auth/verify-email`. O aceite dos Termos fica no histórico com versão, data e IP.
          */
         post: operations["register_api_v1_auth_register_post"];
         delete?: never;
@@ -207,6 +207,27 @@ export interface paths {
          * @description Registra o aceite da versão atual dos Termos de Uso e da Política de Privacidade.
          */
         post: operations["accept_terms_api_v1_me_accept_terms_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Baixar meus dados (LGPD art. 18)
+         * @description Cópia gratuita de tudo o que o CombatePoint guarda sobre a conta, para acesso e
+         *     portabilidade. Só ficam de fora segredos de segurança (senha, sessões, códigos).
+         */
+        get: operations["export_my_data_api_v1_me_export_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1130,6 +1151,10 @@ export interface components {
             accept_terms: boolean;
             /** Guardian Consent */
             guardian_consent?: boolean | null;
+            /** Guardian Name */
+            guardian_name?: string | null;
+            /** Adult Declaration */
+            adult_declaration?: boolean | null;
         };
         /**
          * AccessMode
@@ -1170,7 +1195,6 @@ export interface components {
             city?: string | null;
             /** Neighborhood */
             neighborhood?: string | null;
-            home_location?: components["schemas"]["LatLng"] | null;
             /** Approx Weight Kg */
             approx_weight_kg?: number | string | null;
             /** Bio */
@@ -1202,7 +1226,6 @@ export interface components {
             city: string | null;
             /** Neighborhood */
             neighborhood: string | null;
-            home_location: components["schemas"]["LatLng"] | null;
             /** Approx Weight Kg */
             approx_weight_kg: string | null;
             /** Bio */
@@ -2542,6 +2565,10 @@ export interface components {
             accept_terms: boolean;
             /** Guardian Consent */
             guardian_consent?: boolean | null;
+            /** Guardian Name */
+            guardian_name?: string | null;
+            /** Adult Declaration */
+            adult_declaration?: boolean | null;
         };
         /**
          * RegisterOut
@@ -2722,6 +2749,12 @@ export interface components {
              * @default false
              */
             terms_pending: boolean;
+            /**
+             * Consent Requirement
+             * @default none
+             * @enum {string}
+             */
+            consent_requirement: "none" | "guardian" | "child_guardian" | "adult";
         };
         /**
          * UserRole
@@ -3129,6 +3162,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_my_data_api_v1_me_export_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description JSON com todos os dados pessoais ligados à conta */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
         };

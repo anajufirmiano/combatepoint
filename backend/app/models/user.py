@@ -92,3 +92,26 @@ class PushDevice(UUIDPkMixin, CreatedAtMixin, Base):
         pg_enum(DevicePlatform, "device_platform"), nullable=False
     )
     last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class ConsentRecord(UUIDPkMixin, CreatedAtMixin, Base):
+    """Histórico de aceites (LGPD art. 8º, § 2º: o controlador prova o consentimento).
+
+    Cada aceite vira uma linha nova e nunca é sobrescrito: Termos/Política (com a
+    versão), autorização do responsável legal de menor (com o nome do responsável,
+    quando é criança) e a declaração de maioridade de quem cadastra uma academia.
+    O IP serve só como prova do aceite e sai junto quando a conta é excluída.
+    """
+
+    __tablename__ = "consent_records"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    # terms | guardian | adult
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    version: Mapped[str | None] = mapped_column(Text)
+    accepted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    ip: Mapped[str | None] = mapped_column(String(64))
+    # Ex.: nome do responsável legal que autorizou o cadastro de uma criança
+    detail: Mapped[str | None] = mapped_column(Text)

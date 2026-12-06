@@ -72,7 +72,10 @@ async def test_dry_run_exports_every_table(client, gym_owner, db, db_env, tmp_pa
     assert "email" not in frames["users"].columns
 
     assert set(frames["users"]["role"]) == {"athlete", "gym"}
-    assert frames["athletes"]["full_name"].tolist() == ["Atleta Export"]
+    # Minimização: o Databricks não recebe nome, bio nem localização de atletas
+    assert len(frames["athletes"]) == 1
+    assert not {"full_name", "bio", "home_latitude"} & set(frames["athletes"].columns)
+    assert "full_name" not in frames["users"].columns
     assert frames["athlete_modalities"]["modality"].tolist() == ["bjj"]
 
     g = frames["gyms"].set_index("gym_id").loc[gym["id"]]
@@ -88,8 +91,8 @@ async def test_dry_run_exports_every_table(client, gym_owner, db, db_env, tmp_pa
     ck = frames["checkins"].iloc[0]
     assert ck["occurrence_id"] == occ_id and ck["gym_id"] == gym["id"]
     assert bool(ck["did_check_in"]) and ck["checkin_method"] == "gps"
-    # Posição pessoal sai arredondada (~1 km), nunca o ponto exato
-    assert ck["checkin_latitude"] == round(COPACABANA["lat"], 2)
+    # O ponto do check-in não é mais guardado, então não sai para o Databricks
+    assert "checkin_latitude" not in frames["checkins"].columns
     assert str(frames["checkins"]["checked_in_at"].dtype).startswith("datetime64")
 
     photo = frames["photo_wall"].iloc[0]
@@ -140,7 +143,6 @@ async def test_empty_tables_keep_typed_schema(db_env, tmp_path):
 
     assert sync_databricks.main(["--dry-run", str(tmp_path), "--tables", "checkins"]) == 0
     schema = pq.read_schema(tmp_path / "checkins" / "checkins.parquet")
-    assert str(schema.field("checkin_latitude").type) == "double"
     assert str(schema.field("did_check_in").type) == "bool"
     assert str(schema.field("checked_in_at").type) == "timestamp[us, tz=UTC]"
     assert pq.read_metadata(tmp_path / "checkins" / "checkins.parquet").num_rows == 0
