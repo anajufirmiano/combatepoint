@@ -1,15 +1,18 @@
 {
   "expo": {
     "name": "CombatePoint",
-    "slug": "combatspot",
+    "slug": "combatepoint",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "combatspot",
     "userInterfaceStyle": "dark",
     "ios": {
-      "bundleIdentifier": "app.combatspot",
+      "bundleIdentifier": "br.com.autonflow.combatepoint",
       "supportsTablet": false,
+      "config": {
+        "usesNonExemptEncryption": false
+      },
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "Usamos sua localização para mostrar treinos livres perto de você."
       }
@@ -22,7 +25,7 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "app.combatspot",
+      "package": "br.com.autonflow.combatepoint",
       "permissions": [
         "ACCESS_COARSE_LOCATION",
         "ACCESS_FINE_LOCATION"
