@@ -33,7 +33,7 @@ Legenda: **Feito** · **Não se aplica** · **Depende de você**
 | 22 | Lista de fornecedores para DPA | Feito + Depende de você | Lista pronta. VPS: DigitalOcean, LLC (EUA). Falta aceitar/guardar os DPAs. Gmail pessoal não tem DPA. |
 | 23 | Empresas na política | Feito | A Política monta a tabela a partir da configuração real. `HOSTING_PROVIDER=DigitalOcean, LLC` no `.env.prod`. |
 | 24 | Canal de denúncia e direito autoral | Feito | Denúncia de foto ganhou a opção "uso sem autorização / direito autoral". Cada denúncia manda e-mail para a moderação e confere se o alvo existe. Os Termos têm o canal por e-mail para quem não tem conta. |
-| 25 | Contato de privacidade | Feito | Rodapé e Política mostram controlador, encarregado e e-mail a partir do `.env.prod`. Controladora e encarregada: Ana Júlia Ferreira Firmiano (pessoa física, sem CNPJ/MEI nesta fase), Itaboraí/RJ; e-mail de privacidade e moderação: anajuliafirmiano1@gmail.com. |
+| 25 | Contato de privacidade | Feito | Rodapé e Política mostram controlador, encarregado e e-mail a partir do `.env.prod`. Controladora e encarregada: Ana Júlia Ferreira Firmiano (pessoa física, sem CNPJ/MEI nesta fase), Itaboraí/RJ; e-mail de privacidade e moderação: combatepoint.app@gmail.com. |
 | 26 | Nome, CNPJ e endereço da empresa | Não se aplica | O app não vende nada (Decreto 7.962 é para comércio eletrônico). |
 | 27 | Política e termos em PT com link no rodapé | Feito | As duas páginas têm rodapé com links e contato. Links no cadastro, na tela de aceite e em Configurações. Não existe site além delas. |
 | 28 | Prazo de guarda e exclusão automática | Feito | Job diário (`retention.py`) e tabela na Política. Logrotate do Nginx na VPS ajustado para 190 dias (6 meses com margem). |
@@ -48,7 +48,7 @@ Legenda: **Feito** · **Não se aplica** · **Depende de você**
 
 - Controladora e encarregada de dados: **Ana Júlia Ferreira Firmiano** (pessoa física, operando
   sem CNPJ/MEI nesta fase), Itaboraí, RJ.
-- E-mail de contato, privacidade e moderação: anajuliafirmiano1@gmail.com
+- E-mail de contato, privacidade e moderação: combatepoint.app@gmail.com
 - Telefone/WhatsApp para incidentes: guardado com a controladora (fora do repositório público).
 - Hospedagem: DigitalOcean, LLC (`combatepoint.autonflow.com.br`).
 

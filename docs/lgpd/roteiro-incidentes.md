@@ -67,7 +67,7 @@ que tiver e complemente depois (a resolução permite).
 > Olá, [nome]. Em [data], identificamos [o que aconteceu, em uma frase]. Os dados envolvidos
 > foram: [lista]. Sua senha [não foi / pode ter sido] exposta. Já fizemos: [medidas].
 > Recomendamos que você: [trocar a senha no app; desconfiar de e-mails pedindo código].
-> Dúvidas: anajuliafirmiano1@gmail.com. Ana Júlia Ferreira Firmiano (CombatePoint).
+> Dúvidas: combatepoint.app@gmail.com. Ana Júlia Ferreira Firmiano (CombatePoint).
 
 Para menores de 18 anos, o aviso vai para o e-mail da conta (que, no caso de criança, é do
 responsável que fez o cadastro).
@@ -82,7 +82,7 @@ responsável que fez o cadastro).
 
 | Papel | Nome | Contato |
 |---|---|---|
-| Controladora | Ana Júlia Ferreira Firmiano (pessoa física, sem CNPJ/MEI nesta fase), Itaboraí, RJ | anajuliafirmiano1@gmail.com · telefone/WhatsApp: com a controladora (fora do repositório) |
-| Encarregada / privacidade | Ana Júlia Ferreira Firmiano | anajuliafirmiano1@gmail.com · telefone/WhatsApp: com a controladora (fora do repositório) |
+| Controladora | Ana Júlia Ferreira Firmiano (pessoa física, sem CNPJ/MEI nesta fase), Itaboraí, RJ | combatepoint.app@gmail.com · telefone/WhatsApp: com a controladora (fora do repositório) |
+| Encarregada / privacidade | Ana Júlia Ferreira Firmiano | combatepoint.app@gmail.com · telefone/WhatsApp: com a controladora (fora do repositório) |
 | Advogado(a) | Ainda não contratado(a) nesta fase | Num incidente, procurar advogado(a) de proteção de dados (OAB/RJ) logo na primeira hora |
 | Suporte da VPS | DigitalOcean, LLC | Painel da DigitalOcean → Support (cloud.digitalocean.com/support) · abuso: abuse@digitalocean.com |
