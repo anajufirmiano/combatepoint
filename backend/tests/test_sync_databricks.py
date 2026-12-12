@@ -95,6 +95,21 @@ async def test_dry_run_exports_every_table(client, gym_owner, db, db_env, tmp_pa
     assert "checkin_latitude" not in frames["checkins"].columns
     assert str(frames["checkins"]["checked_in_at"].dtype).startswith("datetime64")
 
+    # Conquistas: só os campos do marco, sem nome, título ou mensagem (LGPD)
+    um = frames["user_milestones"]
+    assert set(um.columns) == {
+        "id",
+        "user_id",
+        "milestone_code",
+        "checkin_count",
+        "days_since_first_checkin",
+        "unlocked_at",
+        "_exported_at",
+    }
+    assert um.iloc[0]["milestone_code"] == "open_mats_1" and um.iloc[0]["checkin_count"] == 1
+    assert um.iloc[0]["user_id"] in set(frames["athletes"]["athlete_id"])
+    assert str(um["unlocked_at"].dtype).startswith("datetime64")
+
     photo = frames["photo_wall"].iloc[0]
     assert photo["kind"] == "athlete" and photo["caption"] == "Mural"
     assert photo["occurrence_id"] == occ_id and photo["width"] == 1080

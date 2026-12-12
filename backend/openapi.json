@@ -596,6 +596,37 @@
         ]
       }
     },
+    "/api/v1/me/milestones": {
+      "get": {
+        "tags": [
+          "me"
+        ],
+        "summary": "My Milestones",
+        "description": "Conquistas de check-in já desbloqueadas, da primeira à mais recente.",
+        "operationId": "my_milestones_api_v1_me_milestones_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/UnlockedMilestoneOut"
+                  },
+                  "type": "array",
+                  "title": "Response My Milestones Api V1 Me Milestones Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/me/gyms": {
       "get": {
         "tags": [
@@ -2521,6 +2552,7 @@
           "attendance"
         ],
         "summary": "Check In",
+        "description": "Check-in validado (GPS ou QR). Traz `unlocked_milestone` quando bate um novo marco.",
         "operationId": "check_in_api_v1_occurrences__occurrence_id__check_in_post",
         "security": [
           {
@@ -4809,6 +4841,16 @@
             "type": "string",
             "format": "date-time",
             "title": "Created At"
+          },
+          "unlocked_milestone": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UnlockedMilestoneOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -7607,6 +7649,16 @@
             "format": "date-time",
             "title": "Created At"
           },
+          "unlocked_milestone": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UnlockedMilestoneOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "occurrence": {
             "$ref": "#/components/schemas/OccurrenceOut"
           }
@@ -9093,6 +9145,46 @@
           "joint_training"
         ],
         "title": "TrainingType"
+      },
+      "UnlockedMilestoneOut": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "checkin_count": {
+            "type": "integer",
+            "title": "Checkin Count"
+          },
+          "days_since_first_checkin": {
+            "type": "integer",
+            "title": "Days Since First Checkin"
+          },
+          "unlocked_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Unlocked At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "title",
+          "message",
+          "checkin_count",
+          "days_since_first_checkin",
+          "unlocked_at"
+        ],
+        "title": "UnlockedMilestoneOut",
+        "description": "Conquista de check-in, pronta para o card de parabéns no app."
       },
       "UnreadCount": {
         "properties": {

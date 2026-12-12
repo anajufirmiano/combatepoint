@@ -6,7 +6,8 @@ from app.schemas.athlete import AthleteProfileIn, AthleteProfileOut
 from app.schemas.auth import AcceptTermsIn, HomeGymIn, UserOut
 from app.schemas.event import GymAgendaItem
 from app.schemas.gym import GymOut
-from app.services import athletes, auth, data_export, gyms, occurrences
+from app.schemas.milestone import UnlockedMilestoneOut
+from app.services import athletes, auth, data_export, gyms, milestones, occurrences
 
 router = APIRouter(prefix="/me", tags=["me"])
 
@@ -52,6 +53,12 @@ async def get_my_athlete_profile(user: AthleteUser, db: DB):
 async def put_my_athlete_profile(data: AthleteProfileIn, user: AthleteUser, db: DB):
     profile = await athletes.upsert_profile(db, user, data)
     return athletes.profile_out(profile, user)
+
+
+@router.get("/milestones", response_model=list[UnlockedMilestoneOut])
+async def my_milestones(user: AthleteUser, db: DB):
+    """Conquistas de check-in já desbloqueadas, da primeira à mais recente."""
+    return [milestones.milestone_out(m) for m in await milestones.list_for_user(db, user.id)]
 
 
 @router.get("/gyms", response_model=list[GymOut])

@@ -34,6 +34,7 @@ from app.models import (
     PushDevice,
     User,
     UserBlock,
+    UserMilestone,
 )
 from app.services.storage import media_url
 
@@ -107,6 +108,12 @@ async def export_user_data(db: AsyncSession, user: User) -> dict[str, Any]:
         "presencas": await _rows(
             db,
             select(Attendance).where(Attendance.athlete_id == uid).order_by(Attendance.created_at),
+        ),
+        "conquistas": await _rows(
+            db,
+            select(UserMilestone)
+            .where(UserMilestone.user_id == uid)
+            .order_by(UserMilestone.unlocked_at),
         ),
         "academias_favoritas": await _rows(
             db, select(FavoriteGym).where(FavoriteGym.athlete_id == uid)

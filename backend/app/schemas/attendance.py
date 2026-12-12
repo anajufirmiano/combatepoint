@@ -9,6 +9,7 @@ from app.models.enums import AttendanceStatus, CheckinMethod, Sex
 from app.schemas.athlete import AthleteModalityOut
 from app.schemas.common import LatLng
 from app.schemas.event import OccurrenceOut
+from app.schemas.milestone import UnlockedMilestoneOut
 
 
 class AttendanceIn(BaseModel):
@@ -25,6 +26,8 @@ class AttendanceOut(BaseModel):
     checked_in_at: datetime | None
     checkin_method: CheckinMethod | None
     created_at: datetime
+    # Só no check-in do atleta, quando ele bate um novo marco (1, 5, 10, 25, 50, 100)
+    unlocked_milestone: UnlockedMilestoneOut | None = None
 
 
 class MyAttendanceOut(AttendanceOut):

@@ -174,6 +174,7 @@ fica em `<volume>/<tabela>/<tabela>.parquet`, é sobrescrito a cada execução e
 | `gyms/` | academias com latitude/longitude e modalidades, sem chave Pix |
 | `open_mats/`, `open_mat_occurrences/` | treinos e cada data, sem o código do QR de check-in |
 | `checkins/` | presenças (`did_check_in` indica check-in feito) |
+| `user_milestones/` | conquistas de check-in: só `id`, `user_id`, `milestone_code`, `checkin_count`, `days_since_first_checkin` e `unlocked_at` |
 | `photo_wall/` | mural de fotos |
 | `modalities/`, `modality_ranks/` | catálogos |
 
