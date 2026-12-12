@@ -25,9 +25,9 @@ from tests.conftest import (
 GPS = {"method": "gps", "location": COPACABANA}
 
 
-async def _open_mat(client, gym_owner, gym_id, db, athlete):
-    """Cria um open mat acontecendo agora, com o atleta confirmado. Devolve a data."""
-    ev = await create_event(client, gym_owner, gym_id)
+async def _open_mat(client, gym_owner, gym_id, db, athlete, training_type="open_mat"):
+    """Cria um treino (open mat por padrão) acontecendo agora, com o atleta confirmado."""
+    ev = await create_event(client, gym_owner, gym_id, training_type=training_type)
     occ_id = ev["upcoming_occurrences"][0]["id"]
     r = await client.post(
         f"/api/v1/occurrences/{occ_id}/attendance", headers=auth(athlete), json={}
@@ -152,6 +152,26 @@ async def test_gym_cannot_list_milestones(client, gym_owner):
     assert (await client.get("/api/v1/me/milestones", headers=auth(gym_owner))).status_code == 403
 
 
+async def test_only_open_mats_count(client, gym_owner, db):
+    """Foco do CombatePoint: sparring, randori e treino conjunto não contam nem disparam."""
+    athlete = await athlete_with_profile(client)
+    gym = await create_gym(client, gym_owner)
+    others = ["open_sparring", "randori_interclub", "joint_training"]
+    for training_type in others:
+        occ_id, _ = await _open_mat(client, gym_owner, gym["id"], db, athlete, training_type)
+        assert (await _check_in(client, athlete, occ_id))["unlocked_milestone"] is None
+    _, att_id = await _open_mat(client, gym_owner, gym["id"], db, athlete, "open_sparring")
+    r = await client.post(f"/api/v1/attendances/{att_id}/check-in", headers=auth(gym_owner))
+    assert r.status_code == 200, r.text
+    assert await _count(db) == 0
+
+    # O primeiro open mat de verdade é o marco 1, mesmo depois de 4 outros check-ins
+    occ_id, _ = await _open_mat(client, gym_owner, gym["id"], db, athlete)
+    m = (await _check_in(client, athlete, occ_id))["unlocked_milestone"]
+    assert m["code"] == "open_mats_1" and m["checkin_count"] == 1
+    assert m["days_since_first_checkin"] == 1
+
+
 def test_days_between_uses_app_timezone():
     # 23h de domingo em SP (02h UTC de segunda) até 10h de segunda em SP: 1 dia
     first = datetime(2026, 12, 7, 2, 0, tzinfo=UTC)
@@ -167,6 +187,9 @@ async def test_migration_backfills_milestones_already_reached(client, gym_owner,
     occs = [(await _open_mat(client, gym_owner, gym["id"], db, athlete))[0] for _ in range(6)]
     for occ_id in occs[:5]:
         await _check_in(client, athlete, occ_id)
+    # Um sparring no meio não entra na contagem do backfill
+    sparring, _ = await _open_mat(client, gym_owner, gym["id"], db, athlete, "open_sparring")
+    await _check_in(client, athlete, sparring)
     base = datetime(2026, 11, 1, 15, 0, tzinfo=UTC)
     for i, occ_id in enumerate(occs[:5]):
         await db.execute(

@@ -1,7 +1,7 @@
 """Conquistas de check-in (marcos de open mats)
 
 - user_milestones: um marco por usuário (1, 5, 10, 25, 50, 100 check-ins
-  validados), com restrição única (user_id, milestone_code) para o mesmo marco
+  validados em treinos do tipo open mat; outros tipos não contam), com restrição única (user_id, milestone_code) para o mesmo marco
   nunca disparar duas vezes.
 - Quem já tinha check-ins recebe os marcos já alcançados, com a data do check-in
   que bateu cada um. Assim o primeiro check-in depois do deploy não mostra uma
@@ -55,14 +55,16 @@ def upgrade() -> None:
         f"""
         WITH ranked AS (
             SELECT
-                athlete_id,
-                checked_in_at,
+                a.athlete_id,
+                a.checked_in_at,
                 row_number() OVER (
-                    PARTITION BY athlete_id ORDER BY checked_in_at, id
+                    PARTITION BY a.athlete_id ORDER BY a.checked_in_at, a.id
                 ) AS n,
-                min(checked_in_at) OVER (PARTITION BY athlete_id) AS first_at
-            FROM attendances
-            WHERE checked_in_at IS NOT NULL
+                min(a.checked_in_at) OVER (PARTITION BY a.athlete_id) AS first_at
+            FROM attendances a
+            JOIN event_occurrences o ON o.id = a.occurrence_id
+            JOIN events e ON e.id = o.event_id
+            WHERE a.checked_in_at IS NOT NULL AND e.training_type = 'open_mat'
         )
         INSERT INTO user_milestones
             (user_id, milestone_code, checkin_count, days_since_first_checkin, unlocked_at)

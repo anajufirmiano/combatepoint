@@ -245,7 +245,9 @@ async def check_in(
         att.checkin_method = CheckinMethod.QR_CODE
     att.checked_in_at = _now()
     await db.flush()
-    unlocked = await milestones.record_after_check_in(db, athlete.id, att.checked_in_at)
+    unlocked = None
+    if milestones.counts_for_milestones(occ):
+        unlocked = await milestones.record_after_check_in(db, athlete.id, att.checked_in_at)
     await db.commit()
     return att, unlocked
 
@@ -260,7 +262,8 @@ async def manual_check_in(db: AsyncSession, att: Attendance) -> Attendance:
         att.checkin_method = CheckinMethod.MANUAL
         await db.flush()
         # O marco fica registrado; a academia não recebe o card (é do atleta)
-        await milestones.record_after_check_in(db, att.athlete_id, att.checked_in_at)
+        if milestones.counts_for_milestones(occ):
+            await milestones.record_after_check_in(db, att.athlete_id, att.checked_in_at)
         await db.commit()
     return att
 

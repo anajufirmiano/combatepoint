@@ -1,6 +1,7 @@
 """Conquistas de check-in: marcos de open mats validados (1, 5, 10, 25, 50, 100).
 
-Conta todo check-in validado do atleta (GPS, QR ou confirmação manual da academia).
+Conta só check-ins validados (GPS, QR ou confirmação manual da academia) em treinos
+do tipo open mat: o foco do CombatePoint. Outros tipos de treino não contam nem disparam.
 Os dias corridos vão do dia do primeiro check-in ao dia do atual, no fuso do app,
 com mínimo de 1 (o primeiro open mat conta como "em 1 dia").
 """
@@ -15,7 +16,8 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
-from app.models import Attendance, UserMilestone
+from app.models import Attendance, Event, EventOccurrence, UserMilestone
+from app.models.enums import TrainingType
 from app.schemas.milestone import UnlockedMilestoneOut
 
 
@@ -66,6 +68,10 @@ def milestone_out(row: UserMilestone) -> UnlockedMilestoneOut:
     )
 
 
+def counts_for_milestones(occ: EventOccurrence) -> bool:
+    return occ.event.training_type == TrainingType.OPEN_MAT
+
+
 async def record_after_check_in(
     db: AsyncSession, athlete_id: uuid.UUID, checked_in_at: datetime
 ) -> UserMilestone | None:
@@ -77,8 +83,13 @@ async def record_after_check_in(
     """
     count, first_at = (
         await db.execute(
-            select(func.count(), func.min(Attendance.checked_in_at)).where(
-                Attendance.athlete_id == athlete_id, Attendance.checked_in_at.is_not(None)
+            select(func.count(), func.min(Attendance.checked_in_at))
+            .join(EventOccurrence, EventOccurrence.id == Attendance.occurrence_id)
+            .join(Event, Event.id == EventOccurrence.event_id)
+            .where(
+                Attendance.athlete_id == athlete_id,
+                Attendance.checked_in_at.is_not(None),
+                Event.training_type == TrainingType.OPEN_MAT,
             )
         )
     ).one()
