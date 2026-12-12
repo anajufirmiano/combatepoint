@@ -5,7 +5,9 @@
  * útil quando a VPS bloqueia a porta SMTP.
  *
  * Como publicar:
- * 1. script.google.com > Novo projeto > cole este arquivo.
+ * 1. Logada na conta oficial do projeto (combatepoint.app@gmail.com), não no Gmail pessoal:
+ *    script.google.com > Novo projeto > cole este arquivo. Os e-mails do app saem
+ *    da conta que publica o script.
  * 2. Configurações do projeto > Propriedades do script > adicione SECRET com o mesmo
  *    valor de EMAIL_WEBHOOK_SECRET do backend/.env.prod.
  * 3. Implantar > Nova implantação > Tipo "App da Web" > Executar como: Eu >

@@ -90,7 +90,7 @@ class Settings(BaseSettings):
     # Versão dos Termos de Uso e da Política de Privacidade aceitos no cadastro
     terms_version: str = "2026-12-05"
     # Contato do encarregado de dados (LGPD art. 41), mostrado na política
-    privacy_contact_email: str = "privacidade@combatepoint.app"
+    privacy_contact_email: str = "combatepoint.app@gmail.com"
     # Quem é o controlador dos dados (nome/razão social e CPF/CNPJ), exigido pela LGPD art. 9º
     legal_controller: str = "CombatePoint"
     # Nome do encarregado (ou de quem responde pelos dados), LGPD art. 41, § 1º

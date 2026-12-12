@@ -45,7 +45,7 @@ Atualizado em 06/12/2026.
 - [ ] **Ana:** aceitar e baixar os PDFs dos DPAs da DigitalOcean, do provedor de e-mail e dos demais serviços (lista em `docs/lgpd/fornecedores-e-sdks.md`).
 - [ ] **Ana:** levar os Termos de Uso (`https://combatepoint.autonflow.com.br/legal/termos`) e a Política de Privacidade (`https://combatepoint.autonflow.com.br/legal/privacidade`) para revisão de advogado.
 - [ ] **Claude:** aplicar no código as mudanças de texto que o advogado pedir e subir `TERMS_VERSION` para forçar novo aceite.
-- [ ] **Ana:** manter monitorado o canal de titulares (e-mail pessoal da Ana ou `privacidade@combatepoint.autonflow.com.br`) e preencher `LEGAL_CONTROLLER` / `PRIVACY_CONTACT_EMAIL` no `.env.prod`.
+- [ ] **Ana:** manter monitorado o canal de titulares (`combatepoint.app@gmail.com`, conta oficial do projeto) e preencher `LEGAL_CONTROLLER` / `PRIVACY_CONTACT_EMAIL` no `.env.prod`.
 
 ## 3. Materiais visuais e ficha das lojas
 
