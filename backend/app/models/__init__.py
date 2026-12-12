@@ -6,6 +6,7 @@ from app.models.catalog import EquipmentItem, Modality, ModalityRank
 from app.models.event import Event, EventEquipment, EventOccurrence, event_modalities
 from app.models.gym import FavoriteGym, Gym, gym_modalities
 from app.models.media import GalleryPhoto, MediaAsset
+from app.models.milestone import UserMilestone
 from app.models.moderation import ContentReport, UserBlock
 from app.models.notification import Notification, NotificationArea
 from app.models.user import (
@@ -41,6 +42,7 @@ __all__ = [
     "RefreshToken",
     "User",
     "UserBlock",
+    "UserMilestone",
     "event_modalities",
     "gym_modalities",
 ]

@@ -272,6 +272,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/milestones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Milestones
+         * @description Conquistas de check-in já desbloqueadas, da primeira à mais recente.
+         */
+        get: operations["my_milestones_api_v1_me_milestones_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/gyms": {
         parameters: {
             query?: never;
@@ -635,7 +655,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Check In */
+        /**
+         * Check In
+         * @description Check-in validado (GPS ou QR). Traz `unlocked_milestone` quando bate um novo marco.
+         */
         post: operations["check_in_api_v1_occurrences__occurrence_id__check_in_post"];
         delete?: never;
         options?: never;
@@ -1303,6 +1326,7 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            unlocked_milestone?: components["schemas"]["UnlockedMilestoneOut"] | null;
         };
         /**
          * AttendanceStatus
@@ -2150,6 +2174,7 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            unlocked_milestone?: components["schemas"]["UnlockedMilestoneOut"] | null;
             occurrence: components["schemas"]["OccurrenceOut"];
         };
         /** NotificationAreaIn */
@@ -2682,6 +2707,27 @@ export interface components {
          * @enum {string}
          */
         TrainingType: "open_mat" | "open_sparring" | "randori_interclub" | "joint_training";
+        /**
+         * UnlockedMilestoneOut
+         * @description Conquista de check-in, pronta para o card de parabéns no app.
+         */
+        UnlockedMilestoneOut: {
+            /** Code */
+            code: string;
+            /** Title */
+            title: string;
+            /** Message */
+            message: string;
+            /** Checkin Count */
+            checkin_count: number;
+            /** Days Since First Checkin */
+            days_since_first_checkin: number;
+            /**
+             * Unlocked At
+             * Format: date-time
+             */
+            unlocked_at: string;
+        };
         /** UnreadCount */
         UnreadCount: {
             /** Unread Count */
@@ -3270,6 +3316,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_milestones_api_v1_me_milestones_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnlockedMilestoneOut"][];
                 };
             };
         };

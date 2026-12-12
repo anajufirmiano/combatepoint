@@ -6,6 +6,8 @@ import { StyleSheet, View } from 'react-native';
 
 import { errorMessage } from '@/api/client';
 import { useQrCheckIn } from '@/api/queries';
+import type { UnlockedMilestone } from '@/api/types';
+import { MilestoneModal } from '@/components/milestone-modal';
 import { Text } from '@/components/text';
 import { Button, TextField } from '@/components/ui';
 import { parseCheckinPayload } from '@/lib/checkin';
@@ -19,6 +21,7 @@ export default function ScanCheckin() {
   const checkIn = useQrCheckIn(id);
   const [error, setError] = useState<string | null>(null);
   const [manual, setManual] = useState('');
+  const [milestone, setMilestone] = useState<UnlockedMilestone | null>(null);
   const busy = useRef(false);
 
   const submit = async (raw: string) => {
@@ -35,8 +38,10 @@ export default function ScanCheckin() {
         const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
         location = { lat: pos.coords.latitude, lng: pos.coords.longitude };
       }
-      await checkIn.mutateAsync({ code: parsed.code, location });
-      router.back();
+      const result = await checkIn.mutateAsync({ code: parsed.code, location });
+      // Bateu um novo marco: mostra o card de parabéns antes de voltar
+      if (result.unlocked_milestone) setMilestone(result.unlocked_milestone);
+      else router.back();
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -52,7 +57,7 @@ export default function ScanCheckin() {
             style={StyleSheet.absoluteFill}
             facing="back"
             barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
-            onBarcodeScanned={checkIn.isPending ? undefined : ({ data }) => void submit(data)}
+            onBarcodeScanned={checkIn.isPending || milestone ? undefined : ({ data }) => void submit(data)}
           />
           <View style={styles.frame} pointerEvents="none" />
         </View>
@@ -66,6 +71,13 @@ export default function ScanCheckin() {
       {error ? <Text style={styles.error}>{error}</Text> : null}
       <TextField label="Ou digite o código" autoCapitalize="none" autoCorrect={false} value={manual} onChangeText={setManual} />
       <Button title="Fazer check-in" loading={checkIn.isPending} disabled={!manual.trim()} onPress={() => submit(manual)} />
+      <MilestoneModal
+        milestone={milestone}
+        onContinue={() => {
+          setMilestone(null);
+          router.back();
+        }}
+      />
     </View>
   );
 }

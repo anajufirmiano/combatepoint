@@ -53,3 +53,4 @@ export type AthleteRankingEntry = S['AthleteRankingEntry'];
 export type GymRanking = S['GymRankingOut'];
 export type GymRankingEntry = S['GymRankingEntry'];
 export type VisitorFeeOut = S['VisitorFeeOut'];
+export type UnlockedMilestone = S['UnlockedMilestoneOut'];

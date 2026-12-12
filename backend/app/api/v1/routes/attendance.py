@@ -41,7 +41,9 @@ async def attendees(occurrence_id: uuid.UUID, viewer: CurrentUser, db: DB):
 
 @router.post("/occurrences/{occurrence_id}/check-in", response_model=AttendanceOut)
 async def check_in(occurrence_id: uuid.UUID, data: CheckInIn, user: AthleteUser, db: DB):
-    return attendance.attendance_out(await attendance.check_in(db, occurrence_id, user, data))
+    """Check-in validado (GPS ou QR). Traz `unlocked_milestone` quando bate um novo marco."""
+    att, unlocked = await attendance.check_in(db, occurrence_id, user, data)
+    return attendance.attendance_out(att, unlocked)
 
 
 @router.get("/occurrences/{occurrence_id}/checkin-code", response_model=CheckinCodeOut)

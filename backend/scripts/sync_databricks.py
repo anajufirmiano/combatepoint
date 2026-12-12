@@ -216,6 +216,18 @@ QUERIES: dict[str, str] = {
         FROM attendances a
         JOIN event_occurrences o ON o.id = a.occurrence_id
     """,
+    # Conquistas de check-in (marcos de open mats). Só os campos do marco: nada de
+    # nome, título ou mensagem; o atleta segue pseudonimizado pelo user_id.
+    "user_milestones": """
+        SELECT
+            um.id::text                   AS id,
+            um.user_id::text              AS user_id,
+            um.milestone_code,
+            um.checkin_count,
+            um.days_since_first_checkin,
+            um.unlocked_at
+        FROM user_milestones um
+    """,
     # Mural de fotos (galeria da academia e do treino) com dados do arquivo
     "photo_wall": """
         SELECT

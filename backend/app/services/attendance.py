@@ -18,8 +18,9 @@ from app.models.enums import (
     NotificationType,
     OccurrenceStatus,
 )
+from app.models.milestone import UserMilestone
 from app.schemas.attendance import AttendanceIn, AttendanceOut, AttendeeOut, CheckInIn
-from app.services import notifications
+from app.services import milestones, notifications
 from app.services.athletes import modalities_out
 from app.services.blocks import blocked_user_ids, is_blocked_between
 from app.services.geo import geog_point
@@ -207,7 +208,8 @@ def _check_window(occ: EventOccurrence) -> None:
 
 async def check_in(
     db: AsyncSession, occurrence_id: uuid.UUID, athlete: User, data: CheckInIn
-) -> Attendance:
+) -> tuple[Attendance, UserMilestone | None]:
+    """Valida o check-in do atleta e devolve a conquista desbloqueada (se houver)."""
     occ = await db.get(EventOccurrence, occurrence_id)
     if occ is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Treino não encontrado")
@@ -242,8 +244,12 @@ async def check_in(
             raise HTTPException(422, "Código de check-in inválido")
         att.checkin_method = CheckinMethod.QR_CODE
     att.checked_in_at = _now()
+    await db.flush()
+    unlocked = None
+    if milestones.counts_for_milestones(occ):
+        unlocked = await milestones.record_after_check_in(db, athlete.id, att.checked_in_at)
     await db.commit()
-    return att
+    return att, unlocked
 
 
 async def manual_check_in(db: AsyncSession, att: Attendance) -> Attendance:
@@ -254,6 +260,10 @@ async def manual_check_in(db: AsyncSession, att: Attendance) -> Attendance:
         _check_window(occ)
         att.checked_in_at = _now()
         att.checkin_method = CheckinMethod.MANUAL
+        await db.flush()
+        # O marco fica registrado; a academia não recebe o card (é do atleta)
+        if milestones.counts_for_milestones(occ):
+            await milestones.record_after_check_in(db, att.athlete_id, att.checked_in_at)
         await db.commit()
     return att
 
@@ -315,8 +325,9 @@ async def my_attendances(
     return list((await db.execute(stmt)).all())
 
 
-def attendance_out(att: Attendance) -> AttendanceOut:
+def attendance_out(att: Attendance, unlocked: UserMilestone | None = None) -> AttendanceOut:
     return AttendanceOut(
+        unlocked_milestone=milestones.milestone_out(unlocked) if unlocked else None,
         id=att.id,
         occurrence_id=att.occurrence_id,
         status=att.status,
