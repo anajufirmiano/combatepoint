@@ -9,6 +9,7 @@ import type {
   TrainingType,
   Weekday,
 } from '@/api/types';
+import { parseMoneyToCents } from '@/lib/money';
 
 /** Estado do assistente de criar/editar treino. */
 export type EventForm = {
@@ -121,11 +122,9 @@ function centsToReais(cents: number): string {
   return Number.isInteger(r) ? String(r) : r.toFixed(2).replace('.', ',');
 }
 
-/** "25", "25,50" ou "25.5" → centavos. Inválido ou ≤ 0 → null. */
+/** "25", "25,50", "25.5" ou "1.000,50" → centavos. Inválido ou zero → null. */
 export function reaisToCents(text: string): number | null {
-  const n = Number(text.trim().replace(/\./g, '').replace(',', '.'));
-  if (!text.trim() || Number.isNaN(n) || n <= 0) return null;
-  return Math.round(n * 100);
+  return parseMoneyToCents(text) || null;
 }
 
 export const STEPS = ['Treino', 'Quando', 'Local', 'Acesso', 'Equipamentos', 'Revisão'] as const;

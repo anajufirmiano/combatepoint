@@ -145,6 +145,11 @@ describe('taxa de visitante', () => {
   it('converte valor e monta o corpo da API', () => {
     expect(parseReais('R$ 25,00')).toBe(2500);
     expect(parseReais('1.250,5')).toBe(125050);
+    expect(parseReais('5.50')).toBe(550);
+    expect(parseReais('R$ 25.50')).toBe(2550);
+    expect(parseReais('0')).toBe(0);
+    expect(parseReais('')).toBeNull();
+    expect(parseReais('1,000.50')).toBeNull();
     expect(parseReais('abc')).toBeNull();
     const paid: VisitorFeeValue = { kind: 'paid', amount: '25', payment: 'pix_before', pixKey: ' chave ' };
     expect(feeToBody(paid)).toEqual({ visitor_fee: 'paid', visitor_fee_cents: 2500, visitor_fee_payment: 'pix_before', pix_key: 'chave' });

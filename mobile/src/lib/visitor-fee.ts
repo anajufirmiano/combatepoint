@@ -1,4 +1,5 @@
 import type { Gym } from '@/api/types';
+import { parseMoneyToCents } from '@/lib/money';
 
 export type VisitorFeeKind = 'free' | 'paid';
 export type FeePayment = 'on_site' | 'pix_before';
@@ -20,12 +21,9 @@ export const PAYMENT_LABEL: Record<FeePayment, string> = {
   pix_before: 'Paga antes (Pix direto)',
 };
 
-/** "25", "25,5", "R$ 25,00" → 2500 centavos; null se vazio ou inválido. */
+/** "25", "25.00", "R$ 25,00" → 2500 centavos; null se vazio ou inválido. */
 export function parseReais(text: string): number | null {
-  const clean = text.replace(/R\$\s?/i, '').replace(/\./g, '').replace(',', '.').trim();
-  if (!clean) return null;
-  const n = Number(clean);
-  return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) : null;
+  return parseMoneyToCents(text.replace(/R\$\s?/i, ''));
 }
 
 /** 2500 → "R$ 25,00". */

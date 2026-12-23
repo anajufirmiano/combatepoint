@@ -42,6 +42,20 @@ describe('formulário de treino', () => {
     expect(reaisToCents('abc')).toBeNull();
   });
 
+  it('ponto é decimal com 1 ou 2 casas e milhar em grupos de 3', () => {
+    expect(reaisToCents('25.50')).toBe(2550);
+    expect(reaisToCents('25.5')).toBe(2550);
+    expect(reaisToCents('1000.50')).toBe(100050);
+    expect(reaisToCents('1.000')).toBe(100000);
+    expect(reaisToCents('1.000,50')).toBe(100050);
+    expect(reaisToCents(' 25,5 ')).toBe(2550);
+  });
+
+  it.each(['', '1,000.50', '1,000', '1.2.3', '10.00,5', '25,505', '0,001', '0,00', '-5', '1e3', '0x10', 'Infinity'])(
+    'valor ambíguo ou inválido é recusado: "%s"',
+    (text) => expect(reaisToCents(text)).toBeNull(),
+  );
+
   it('monta o payload de criação', () => {
     const f = {
       ...defaultForm(now),
