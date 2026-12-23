@@ -58,7 +58,7 @@ combatepoint/
 │   │   ├── services/         regras de negócio (cadastro, treinos, check-in, fotos...)
 │   │   ├── repositories/     consultas mais complexas (busca geográfica)
 │   │   └── jobs/             tarefas agendadas (datas dos treinos, push)
-│   ├── alembic/              migrações do banco (versions/0001...0007)
+│   ├── alembic/              migrações do banco (versions/0001...0011)
 │   ├── scripts/              seed_dev.py (dados de exemplo) e sync_databricks.py (exportação)
 │   ├── tests/                testes automáticos (pytest, contra PostGIS de verdade)
 │   ├── Dockerfile            imagem da API (inclui as dependências do Databricks)
@@ -73,10 +73,16 @@ combatepoint/
 │   ├── src/__tests__/        testes do app (jest)
 │   ├── assets/               ícones e splash
 │   └── scripts/              gerador de ícones
-├── deploy/                   configuração do proxy HTTPS (Caddyfile)
-├── docs/brand/               manual da marca e logos em SVG
+├── brand-kit/                kit da marca pronto para uso (PNG, SVG) e o script que o gera
+├── deploy/                   proxy HTTPS (Caddyfile) e webhook de e-mail (email-webhook.gs)
+├── docs/
+│   ├── auditoria/            auditoria pré-deploy
+│   ├── brand/                manual da marca e logos em SVG
+│   ├── lgpd/                 checklist, fornecedores, licenças, retenção e incidentes
+│   └── pre-publicacao-lojas.md   checklist para Google Play e App Store
 ├── .github/workflows/        CI: testes do backend e do app a cada push
 ├── docker-compose.yml        ambiente local (API + PostGIS)
+├── docker-compose.nginx.yml  complemento do de produção, para VPS que já usa Nginx
 └── docker-compose.prod.yml   produção (API + PostGIS + proxy + exportação Databricks)
 ```
 
