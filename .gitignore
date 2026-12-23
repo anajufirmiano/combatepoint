@@ -8,6 +8,11 @@
 *.key
 *.p12
 *.jks
+*.keystore
+*.crt
+*.cer
+google-services.json
+GoogleService-Info.plist
 
 # --- Backups e dumps do banco -------------------------------------------
 *.sql
