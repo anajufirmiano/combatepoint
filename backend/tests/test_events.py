@@ -1,4 +1,4 @@
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, select
@@ -150,6 +150,50 @@ async def test_change_schedule_regenerates_future_dates(client, gym_owner):
     )
     assert r.json()["recurrence"] is None
     assert len(r.json()["upcoming_occurrences"]) == 1
+
+
+async def test_edit_series_that_already_started(client, gym_owner):
+    """A série em andamento devolve a primeira data (passada) e segue editável."""
+    gym = await create_gym(client, gym_owner)
+    start = next_weekday(5) - timedelta(days=21)
+    ev = await create_event(
+        client,
+        gym_owner,
+        gym["id"],
+        start_date=start.isoformat(),
+        recurrence={"by_weekday": ["SA"]},
+        price_type="day_use",
+        price_cents=2500,
+    )
+    url = f"/api/v1/events/{ev['id']}"
+    assert ev["start_date"] == start.isoformat()
+    ids = [o["id"] for o in ev["upcoming_occurrences"]]
+
+    # preço e vagas: as datas já criadas não mudam
+    r = await client.patch(url, headers=auth(gym_owner), json={"price_cents": 3000, "capacity": 30})
+    assert r.status_code == 200, r.text
+    assert (r.json()["price_cents"], r.json()["capacity"]) == (3000, 30)
+    assert [o["id"] for o in r.json()["upcoming_occurrences"]] == ids
+
+    # horário: mantém o início da série e só recria datas futuras
+    r = await client.patch(
+        url,
+        headers=auth(gym_owner),
+        json={
+            "start_date": start.isoformat(),
+            "start_time": "16:30",
+            "duration_minutes": 120,
+            "recurrence": {"by_weekday": ["SA"]},
+        },
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["start_date"] == start.isoformat()
+    starts = [
+        datetime.fromisoformat(o["starts_at"]).astimezone(SP)
+        for o in r.json()["upcoming_occurrences"]
+    ]
+    assert starts and all(s > datetime.now(SP) for s in starts)
+    assert {(s.weekday(), s.strftime("%H:%M")) for s in starts} == {(5, "16:30")}
 
 
 async def test_location_change_propagates_to_future_occurrences(client, gym_owner, athlete):
