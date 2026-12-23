@@ -174,6 +174,26 @@ describe('salvar', () => {
   });
 });
 
+describe('série já iniciada', () => {
+  const started = () => valid({ start: new Date(2020, 11, 5, 15, 0), repeat: true, by_weekday: ['SA'] });
+
+  it('ao editar, passa por todos os passos e salva', async () => {
+    const onSubmit = await open({ form: started(), mode: 'edit' });
+    await next(3);
+    await fireEvent.changeText(screen.getByPlaceholderText('Sem limite'), '30');
+    await next(2);
+    await press('Salvar');
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ capacity: '30' }), false);
+  });
+
+  it('ao criar, a data passada continua bloqueada', async () => {
+    await open({ form: started() });
+    await next(2);
+    expect(screen.getByText('2/6 · Quando')).toBeTruthy();
+    expect(screen.getByText('Escolha uma data e hora no futuro.')).toBeTruthy();
+  });
+});
+
 describe('quando', () => {
   it('data mantém a hora, hora mantém a data, e o dia único acompanha', async () => {
     const onSubmit = await open();

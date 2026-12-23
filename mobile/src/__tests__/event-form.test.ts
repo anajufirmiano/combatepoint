@@ -117,6 +117,27 @@ describe('formulário de treino', () => {
     expect(f.equipment).toEqual([{ equipment_id: 2, is_required: true }]);
   });
 
+  it('série já iniciada pode ser editada sem mudar o dia de início', () => {
+    const later = new Date(2026, 11, 23, 12, 0);
+    const original = formFromEvent(event);
+    const check = (patch: Partial<typeof original>) => validateStep(1, { ...original, ...patch }, later, original);
+    expect(check({})).toBeNull();
+    expect(check({ start: new Date(2026, 11, 5, 16, 30) })).toBeNull(); // só o horário
+    expect(check({ by_weekday: ['SA', 'WE'] })).toBeNull();
+    expect(check({ start: new Date(2026, 11, 12, 15, 0) })).toMatch(/futuro/); // outro dia passado
+    expect(check({ repeat: false })).toMatch(/futuro/);
+    expect(check({ by_weekday: [] })).toMatch(/dias/);
+  });
+
+  it('criar no passado e editar treino único que já passou seguem bloqueados', () => {
+    const later = new Date(2026, 11, 23, 12, 0);
+    const series = formFromEvent(event);
+    const single = { ...series, repeat: false };
+    expect(validateStep(1, series, later)).toMatch(/futuro/);
+    expect(validateStep(1, single, later, single)).toMatch(/futuro/);
+    expect(validateStep(1, series, later, single)).toMatch(/futuro/);
+  });
+
   it('na edição, só manda horário e local se mudaram', () => {
     const original = formFromEvent(event);
     const same = toUpdatePayload({ ...original, title: 'Novo nome' }, original);

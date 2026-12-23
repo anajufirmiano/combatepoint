@@ -29,9 +29,9 @@ export type WizardSubmit = (form: EventForm, publish: boolean) => Promise<void>;
 type Saving = 'draft' | 'publish' | null;
 
 /** Primeiro passo com problema, ou null se o formulário pode ser enviado. */
-function firstInvalidStep(form: EventForm): { step: number; problem: string } | null {
+function firstInvalidStep(form: EventForm, original?: EventForm): { step: number; problem: string } | null {
   for (let step = 0; step < STEPS.length - 1; step++) {
-    const problem = validateStep(step, form);
+    const problem = validateStep(step, form, undefined, original);
     if (problem) return { step, problem };
   }
   return null;
@@ -60,8 +60,10 @@ export function EventWizard({
   const [saving, setSaving] = useState<Saving>(null);
   const set = (patch: Partial<EventForm>) => setForm((f) => ({ ...f, ...patch }));
 
+  const original = mode === 'edit' ? initial : undefined;
+
   const next = () => {
-    const problem = validateStep(step, form);
+    const problem = validateStep(step, form, undefined, original);
     setError(problem);
     if (!problem) setStep((s) => s + 1);
   };
@@ -72,7 +74,7 @@ export function EventWizard({
   };
 
   const submit = async (publish: boolean) => {
-    const invalid = firstInvalidStep(form);
+    const invalid = firstInvalidStep(form, original);
     if (invalid) {
       setStep(invalid.step);
       setError(invalid.problem);

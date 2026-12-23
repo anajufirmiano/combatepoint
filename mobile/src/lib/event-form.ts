@@ -129,15 +129,26 @@ export function reaisToCents(text: string): number | null {
 
 export const STEPS = ['Treino', 'Quando', 'Local', 'Acesso', 'Equipamentos', 'Revisão'] as const;
 
-/** Mensagem do primeiro problema do passo, ou null se dá para avançar. */
-export function validateStep(step: number, f: EventForm, now = new Date()): string | null {
+/**
+ * O servidor devolve sempre a primeira data da série. Se ela já passou, a série
+ * em andamento continua editável, desde que siga semanal e com o mesmo início.
+ */
+function keepsSeriesStart(f: EventForm, original?: EventForm): boolean {
+  return !!original?.repeat && f.repeat && toDateString(f.start) === toDateString(original.start);
+}
+
+/**
+ * Mensagem do primeiro problema do passo, ou null se dá para avançar.
+ * `original` só vem na edição: é o treino como estava salvo.
+ */
+export function validateStep(step: number, f: EventForm, now = new Date(), original?: EventForm): string | null {
   switch (step) {
     case 0:
       if (f.title.trim().length < 3) return 'Dê um nome ao treino (mínimo 3 letras).';
       if (!f.modality_ids.length) return 'Escolha pelo menos uma modalidade.';
       return null;
     case 1:
-      if (f.start.getTime() <= now.getTime()) return 'Escolha uma data e hora no futuro.';
+      if (f.start.getTime() <= now.getTime() && !keepsSeriesStart(f, original)) return 'Escolha uma data e hora no futuro.';
       if (f.repeat && !f.by_weekday.length) return 'Escolha os dias da semana em que repete.';
       if (f.repeat && f.until && f.until < f.start) return 'O fim da repetição vem antes do início.';
       return null;
