@@ -50,7 +50,6 @@ coletam dados e foram mantidos para não quebrar o build.
 |---|---|---|
 | sentry-sdk | Erros técnicos | Só com `SENTRY_DSN`; sem PII por padrão |
 | httpx | Chama o webhook de e-mail e a Expo | — |
-| databricks-sdk, pandas, pyarrow | Exportação | Só no `databricks-sync`, sob demanda |
 
 ## 4. Mudanças feitas nesta revisão
 

@@ -32,7 +32,7 @@ node_modules/
 .expo/
 
 # --- Arquivos gerados em execução ----------------------------------------
-# var/ guarda uploads locais e exportações de teste (ex.: --dry-run var/export)
+# var/ guarda uploads locais
 var/
 *.log
 .DS_Store

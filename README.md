@@ -8,7 +8,6 @@ Esportiva, Judô, Wrestling, Muay Thai, Boxe, Taekwondo e MMA.
   por GPS ou QR code e postam fotos no mural.
 - **Academias** cadastram o espaço, publicam treinos (avulsos ou semanais), aprovam
   participantes, mostram o QR de check-in e definem taxa de visitante.
-- Os dados (sem informações sensíveis) vão para o **Databricks** para análise.
 
 Identidade visual (símbolo **Tatame**, cores e tipografia): [`docs/brand/BRAND_BOOK.md`](docs/brand/BRAND_BOOK.md).
 Alguns identificadores internos ainda usam o nome antigo (`combatspot`) para não quebrar
@@ -20,19 +19,8 @@ instalações e bancos existentes.
  ┌──────────────────────┐   HTTPS / JSON    ┌───────────────────────┐   SQL    ┌──────────────────────┐
  │  App mobile (Expo)   │ ────────────────► │   API FastAPI         │ ───────► │ PostgreSQL + PostGIS │
  │  React Native + TS   │ ◄──────────────── │   (Docker, uvicorn)   │ ◄─────── │ (geografia, índices) │
- └──────────────────────┘                   └───────────┬───────────┘          └──────────┬───────────┘
-        push (Expo) ◄── jobs do agendador ──────────────┘                                 │
-                                                                                          │ leitura
-                                               ┌──────────────────────────────┐           │
-                                               │ scripts/sync_databricks.py   │ ◄─────────┘
-                                               │ (.parquet por tabela)        │
-                                               └──────────────┬───────────────┘
-                                                              │ HTTPS (Files API)
-                                               ┌──────────────▼───────────────┐
-                                               │ Databricks · Unity Catalog   │
-                                               │ /Volumes/workspace/          │
-                                               │   combatepoint/landing/      │
-                                               └──────────────────────────────┘
+ └──────────────────────┘                   └───────────┬───────────┘          └──────────────────────┘
+        push (Expo) ◄── jobs do agendador ──────────────┘
 ```
 
 | Camada | Tecnologia |
@@ -41,7 +29,6 @@ instalações e bancos existentes.
 | API | Python 3.13, FastAPI, SQLAlchemy 2 (async), GeoAlchemy2, Alembic, Pydantic, `uv` |
 | Banco | PostgreSQL 16 + PostGIS 3.4 (pontos em `geography`, índices GIST) |
 | Fotos | Disco local (`STORAGE_BACKEND=local`) ou S3 / Cloudflare R2 |
-| Dados | Exportação Parquet para um Volume do Unity Catalog (Databricks) |
 | Infra | Docker Compose; em produção, proxy reverso com HTTPS na frente da API |
 
 ## Estrutura de pastas
@@ -59,9 +46,9 @@ combatepoint/
 │   │   ├── repositories/     consultas mais complexas (busca geográfica)
 │   │   └── jobs/             tarefas agendadas (datas dos treinos, push)
 │   ├── alembic/              migrações do banco (versions/0001...0011)
-│   ├── scripts/              seed_dev.py (dados de exemplo) e sync_databricks.py (exportação)
+│   ├── scripts/              seed_dev.py (dados de exemplo)
 │   ├── tests/                testes automáticos (pytest, contra PostGIS de verdade)
-│   ├── Dockerfile            imagem da API (inclui as dependências do Databricks)
+│   ├── Dockerfile            imagem da API
 │   ├── .env.example          modelo de configuração local
 │   └── .env.prod.example     modelo de configuração de produção
 ├── mobile/                   app (Expo / React Native)  → detalhes em mobile/README.md
@@ -83,7 +70,7 @@ combatepoint/
 ├── .github/workflows/        CI: testes do backend e do app a cada push
 ├── docker-compose.yml        ambiente local (API + PostGIS)
 ├── docker-compose.nginx.yml  complemento do de produção, para VPS que já usa Nginx
-└── docker-compose.prod.yml   produção (API + PostGIS + proxy + exportação Databricks)
+└── docker-compose.prod.yml   produção (API + PostGIS + proxy)
 ```
 
 ## Rodando localmente
@@ -149,7 +136,7 @@ Na VPS o projeto fica em `/opt/combatepoint`. Arquivos: `docker-compose.prod.yml
 `backend/.env.prod.example` e `deploy/Caddyfile`.
 
 ```bash
-cp backend/.env.prod.example backend/.env.prod   # preencha banco, JWT, SMTP, domínio e Databricks
+cp backend/.env.prod.example backend/.env.prod   # preencha banco, JWT, SMTP e domínio
 docker compose --env-file backend/.env.prod -f docker-compose.prod.yml up -d --build
 ```
 
@@ -166,64 +153,12 @@ Backup do banco (guarde fora do repositório; `*.sql` está no `.gitignore`):
 docker compose -f docker-compose.prod.yml exec db pg_dump -U combatepoint combatepoint > backup.sql
 ```
 
-## Pipeline de dados (Databricks)
-
-`backend/scripts/sync_databricks.py` lê o banco e envia um `.parquet` por tabela para um Volume do
-Unity Catalog pela API do Databricks (só HTTPS de saída; o banco continua fechado). Cada arquivo
-fica em `<volume>/<tabela>/<tabela>.parquet`, é sobrescrito a cada execução e traz a coluna
-`_exported_at`.
-
-| Arquivo no Volume | Origem |
-| --- | --- |
-| `users/` | usuários, sem `password_hash` e sem e-mail |
-| `athletes/`, `athlete_modalities/` | perfil do atleta (casa em latitude/longitude) e graduações |
-| `gyms/` | academias com latitude/longitude e modalidades, sem chave Pix |
-| `open_mats/`, `open_mat_occurrences/` | treinos e cada data, sem o código do QR de check-in |
-| `checkins/` | presenças (`did_check_in` indica check-in feito) |
-| `user_milestones/` | conquistas de check-in: só `id`, `user_id`, `milestone_code`, `checkin_count`, `days_since_first_checkin` e `unlocked_at` |
-| `photo_wall/` | mural de fotos |
-| `modalities/`, `modality_ranks/` | catálogos |
-
-Nunca saem do banco: senhas, refresh tokens, códigos de redefinição e de confirmação de e-mail, tokens de push, código do
-QR de check-in, chave Pix e e-mail dos usuários.
-
-Configuração (`backend/.env` ou `backend/.env.prod`):
-
-```
-DATABRICKS_HOST=https://dbc-xxxxxxxx-xxxx.cloud.databricks.com   # só o domínio do workspace
-DATABRICKS_TOKEN=...                                              # nunca versione
-DATABRICKS_VOLUME_PATH=/Volumes/workspace/combatepoint/landing
-```
-
-Antes da primeira execução, crie o Volume no Databricks (SQL):
-
-```sql
-CREATE SCHEMA IF NOT EXISTS workspace.combatepoint;
-CREATE VOLUME IF NOT EXISTS workspace.combatepoint.landing;
-```
-
-Executar:
-
-```bash
-# Local (a imagem da API já traz pandas, pyarrow e databricks-sdk)
-docker compose exec api uv run python scripts/sync_databricks.py
-docker compose exec api uv run python scripts/sync_databricks.py --dry-run var/export   # só grava local
-docker compose exec api uv run python scripts/sync_databricks.py --tables gyms checkins
-
-# Produção (sob demanda ou pelo cron da VPS)
-docker compose --env-file backend/.env.prod -f docker-compose.prod.yml run --rm databricks-sync
-```
-
-No Databricks: `SELECT * FROM read_files('/Volumes/workspace/combatepoint/landing/gyms/')`.
-
 ## Segurança
 
 - Nenhum `.env`, `.env.prod`, chave, backup `.sql` ou token entra no Git (veja `.gitignore`).
   Só os modelos `*.env.example` são versionados.
 - Senhas com Argon2; refresh token rotativo guardado como hash (reusar um token já trocado
   derruba todas as sessões do usuário).
-- O token do Databricks fica só no `.env` da máquina que roda a exportação. Em produção,
-  prefira o token de um service principal.
 
 ## Endpoints
 

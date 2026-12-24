@@ -14,7 +14,6 @@ desenvolvimento, e o ambiente do backend com todos os grupos).
 | MPL-2.0 (`lightningcss`, `certifi`) | 13 | Copyleft só no próprio arquivo, se você modificar | Não (ferramenta de build / certificados, sem modificação) |
 | CC-BY-4.0 (`caniuse-lite`) | 1 | Atribuição | Não (só no build) |
 | `node-forge`: BSD-3-Clause **ou** GPL-2.0 | 1 | Dupla licença: você escolhe | Não: vale a BSD-3 |
-| LGPL-3.0 (`psycopg`, `psycopg-binary`) | 2 | Copyleft fraco; uso como biblioteca sem modificar é livre | Não (roda no servidor, não é distribuído) |
 | PostGIS (GPL-2.0) e PostgreSQL | imagem Docker do banco | GPL só obriga ao distribuir o software | Não (roda no seu servidor; GPL não é AGPL) |
 
 ## Atenção

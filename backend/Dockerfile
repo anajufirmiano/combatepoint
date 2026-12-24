@@ -5,9 +5,7 @@ COPY --from=ghcr.io/astral-sh/uv:0.5.11 /uv /bin/uv
 
 WORKDIR /app
 COPY pyproject.toml uv.lock ./
-# Inclui o grupo "databricks" (pandas, pyarrow, databricks-sdk, psycopg) para que
-# scripts/sync_databricks.py rode direto no container, sem --with.
-RUN uv sync --frozen --no-dev --group databricks
+RUN uv sync --frozen --no-dev
 
 COPY . .
 EXPOSE 8000
